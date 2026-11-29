@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { averageSpend, beforeNextPay, incomeBetween, plan, planFrom } from '../src/lib/plan.ts'
+import { averageSpend, beforeNextPay, dueBetween, nextDue, incomeBetween, plan, planFrom } from '../src/lib/plan.ts'
 
 const stipend = { amount: 3500000, day: 25, starts: '2026-01-01', ends: '2027-02-25' }
 
@@ -18,16 +18,15 @@ test('average spending skips months with no records', () => {
 test('a goal lands when savings plus surplus cover it, and the daily allowance keeps it on track', () => {
   const p = plan({
     today: '2026-11-27',
-    balance: 8000000,
+    balance: 3000000,
     spend: 2000000,
     incomes: [stipend],
     goals: [{ id: 'p', name: '3D printer', price: 5000000, deadline: null }],
     until: '2026-12-31',
   })
-  assert.equal(p.reserve, 6000000)
-  assert.equal(p.free, 2000000)
+  assert.equal(p.free, 3000000)
   const g = p.goals[0]
-  assert.equal(g.fromSavings, 2000000)
+  assert.equal(g.fromSavings, 3000000)
   assert.ok(g.buy && g.buy > '2026-11-27' && g.buy <= '2027-02-28', g.buy)
   assert.ok(g.onTrack)
   assert.ok(g.monthly > 0)
@@ -63,4 +62,19 @@ test('the money needed to keep a daily budget until the day before the next pay 
   assert.equal(p.days, 28)
   assert.equal(p.need(25000), 28 * 25000 - 100000)
   assert.equal(p.need(1000), 0) // already covered
+})
+
+test('installments due before the date come out of the allowance, and stop when paid off', () => {
+  const kredivo = { monthly: 500000, day: 5, left: 2, next: '2026-12-05' }
+  assert.equal(dueBetween([kredivo], '2026-11-30', '2026-12-24'), 500000)
+  assert.equal(dueBetween([kredivo], '2026-11-30', '2027-06-30'), 1000000) // only two left
+  assert.equal(dueBetween([{ ...kredivo, next: '2027-01-05' }], '2026-11-30', '2026-12-31'), 0) // December already paid
+  const base = { today: '2026-11-30', balance: 1000000, spend: 0, incomes: [], goals: [], until: '2026-12-24' }
+  assert.equal(plan({ ...base, debts: [kredivo] }).spendable, plan(base).spendable - 500000)
+})
+
+test('paying an installment moves its due date a month on, keeping the due day', () => {
+  assert.equal(nextDue('2026-12-05', 5), '2027-01-05')
+  assert.equal(nextDue('2027-01-31', 31), '2027-02-28')
+  assert.equal(nextDue('2027-02-28', 31), '2027-03-31')
 })

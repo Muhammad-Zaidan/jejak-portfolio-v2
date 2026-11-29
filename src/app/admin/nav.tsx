@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 // The command palette and the phone's "Lainnya" sheet read the same list.
 export const groups = [
   { label: '', items: [['/admin', 'Hari ini']] },
-  { label: 'Keuangan', items: [['/admin/finance', 'Arus kas & rencana'], ['/admin/finance/insights', 'Analisis']] },
+  { label: 'Keuangan', items: [['/admin/finance', 'Arus kas & rencana'], ['/admin/finance/insights', 'Analisis'], ['/admin/finance/debts', 'Hutang']] },
   { label: 'Pribadi', items: [['/admin/calendar', 'Kalender'], ['/admin/entries?kind=notes', 'Catatan']] },
   { label: 'Situs publik', items: [['/admin/entries', 'Tulisan'], ['/admin/entries?category=project', 'Proyek'], ['/admin/comments', 'Komentar'], ['/admin/messages', 'Pesan'], ['/admin/site', 'Tampilan situs']] },
   { label: 'Akun', items: [['/admin/devices', 'Perangkat & koneksi']] },

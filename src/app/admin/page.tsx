@@ -19,7 +19,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const month = d0.slice(0, 7)
   const nextMonth = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 1)).toISOString().slice(0, 10)
 
-  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, unclear] = await Promise.all([
+  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, debts, unclear] = await Promise.all([
     listEvents(db, d0, d1).catch((e: Error) => e),
     db.from('transactions').select('amount, date, account_id, categories!inner(kind)').eq('categories.kind', 'expense').gte('date', `${month}-01`).lt('date', nextMonth).order('created_at', { ascending: false }),
     db.from('budgets').select('amount').eq('month', `${month}-01`),
@@ -32,9 +32,10 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
     // for today's spending allowance
     db.from('transactions').select('amount, date, account_id, category_id'),
     db.from('accounts').select('id, name, opening_balance').order('name'),
-    db.from('categories').select('id, kind'),
+    db.from('categories').select('id, kind, name'),
     db.from('incomes').select('amount, day, starts, ends'),
     db.from('goals').select('id, name, price, deadline'),
+    db.from('debts').select('monthly, day, left, next').gt('left', 0),
     db.from('transactions').select('id', { count: 'exact', head: true }).eq('reviewed', false),
   ])
   // new bank emails are read after this page is sent, so opening the app never waits on Gmail
@@ -46,7 +47,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const monthEnd = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).toISOString().slice(0, 10)
   const { balance } = summarize(allTx.data ?? [], allCategories.data ?? [], allAccounts.data ?? [], month)
   const total = [...balance.values()].reduce((a, b) => a + b, 0)
-  const P = planFrom({ tx: allTx.data ?? [], categories: allCategories.data ?? [], accounts: allAccounts.data ?? [], incomes: incomes.data ?? [], goals: goals.data ?? [], today: d0, until: beforeNextPay(incomes.data ?? [], d0) ?? monthEnd })
+  const P = planFrom({ tx: allTx.data ?? [], categories: allCategories.data ?? [], accounts: allAccounts.data ?? [], incomes: incomes.data ?? [], goals: goals.data ?? [], debts: debts.data ?? [], today: d0, until: beforeNextPay(incomes.data ?? [], d0) ?? monthEnd })
   const answered = new Set((comments.data ?? []).filter((c) => c.by_owner && c.parent_id).map((c) => c.parent_id))
   const waiting = (comments.data ?? []).filter((c) => !c.by_owner && !answered.has(c.id))
   // the quick expense form starts on the account used last

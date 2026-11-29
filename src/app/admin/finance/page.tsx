@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { summarize } from '@/lib/money'
 import { beforeNextPay, planFrom } from '@/lib/plan'
 import { idr, requireOwner, today } from '@/lib/owner'
-import { addAccount, addCategory, addGoal, addIncome, addTransaction, deleteGoal, deleteIncome, deleteTransaction, reviewTx, setBudget } from '../actions'
+import { addAccount, addCategory, addGoal, addIncome, addTransaction, deleteGoal, updateGoal, deleteIncome, deleteTransaction, reviewTx, setBudget } from '../actions'
 
 const shift = (m: string, by: number) => {
   const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + by, 1))
@@ -34,7 +34,7 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
   const { m: raw, until: rawUntil, want: rawWant } = await searchParams
   const m = typeof raw === 'string' && /^\d{4}-\d{2}$/.test(raw) ? raw : today().slice(0, 7)
 
-  const [accounts, categories, budgets, tx, incomes, goals] = await Promise.all([
+  const [accounts, categories, budgets, tx, incomes, goals, debts] = await Promise.all([
     db.from('accounts').select('*').order('name'),
     db.from('categories').select('*').order('kind').order('name'),
     db.from('budgets').select('*').eq('month', `${m}-01`),
@@ -42,8 +42,9 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
     db.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
     db.from('incomes').select('*').order('starts'),
     db.from('goals').select('*').order('created_at'),
+    db.from('debts').select('monthly, day, left, next').gt('left', 0),
   ])
-  for (const r of [accounts, categories, budgets, tx, incomes, goals]) if (r.error) throw new Error(r.error.message)
+  for (const r of [accounts, categories, budgets, tx, incomes, goals, debts]) if (r.error) throw new Error(r.error.message)
   const A = accounts.data!, C = categories.data!, T = tx.data!
   const { balance, byCategory, income, expense } = summarize(T, C, A, m)
   const total = [...balance.values()].reduce((a, b) => a + b, 0)
@@ -68,7 +69,7 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
   const now = today()
   const monthEnd = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7), 0)).toISOString().slice(0, 10)
   const until = typeof rawUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawUntil) && rawUntil >= now ? rawUntil : (beforeNextPay(incomes.data!, now) ?? monthEnd)
-  const P = planFrom({ tx: T, categories: C, accounts: A, incomes: incomes.data!, goals: goals.data!, today: now, until })
+  const P = planFrom({ tx: T, categories: C, accounts: A, incomes: incomes.data!, goals: goals.data!, today: now, until, debts: debts.data! })
   const want = Number(String(rawWant ?? '').replace(/[^\d]/g, '')) || 25000
   const need = P.need(want)
   const pays = nextPays(incomes.data!, now)
@@ -190,7 +191,8 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
             <p className="note">Boleh jajan per hari sampai {longDate(until)}</p>
             <p className="text-5xl font-semibold tabular-nums">{idr(P.perDay)}</p>
             <p className="note mt-2">
-              {idr(P.spendable)} untuk {P.days} hari · dana darurat {idr(P.reserve)} tidak disentuh
+              {idr(P.spendable)} untuk {P.days} hari
+              {P.due > 0 && <> · <Link className="link" href="/admin/finance/debts">cicilan jatuh tempo {idr(P.due)}</Link> sudah disisihkan</>}
               {P.setAside > 0 && <> · sisihkan {idr(P.setAside)}/bulan untuk target</>}
             </p>
           </div>
@@ -233,20 +235,41 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
           <h2 className="text-xl font-semibold">Target</h2>
           <ul className="mt-3">
             {P.goals.map((g) => (
-              <li key={g.id} className="grid gap-1 border-t border-ink/15 py-3">
-                <div className="flex justify-between gap-3"><span>{g.name}</span><span className="tabular-nums">{idr(g.price)}</span></div>
-                <p className={`note ${g.onTrack ? '' : 'text-accent'}`}>
-                  {g.buy ? (g.buy === now ? 'Bisa dibeli sekarang' : `Paling cepat ${longDate(g.buy)}`) : 'Belum terjangkau dengan pola sekarang'}
-                  {g.monthly > 0 && <> · sisihkan {idr(g.monthly)}/bln</>}
-                  {g.deadline && <> · tenggat {longDate(g.deadline)}</>}
-                </p>
-                <form action={deleteGoal}>
-                  <input type="hidden" name="id" value={g.id} /><input type="hidden" name="m" value={m} />
-                  <button className="note lift">hapus</button>
-                </form>
+              <li key={g.id} className="border-t border-ink/15 py-3">
+                <details className="fin-edit">
+                  <summary>
+                    <span className="flex justify-between gap-3"><span>{g.name}</span><span className="tabular-nums">{idr(g.price)}</span></span>
+                    <span className={`note ${g.onTrack ? '' : 'text-accent'}`}>
+                      {g.buy ? (g.buy === now ? 'Sudah terkumpul' : `Paling cepat ${longDate(g.buy)}`) : 'Belum terjangkau dengan pola sekarang'}
+                      {g.monthly > 0 && <> · sisihkan {idr(g.monthly)}/bln</>}
+                      {g.deadline ? <> · tenggat {longDate(g.deadline)}</> : <> · tanpa tenggat</>}
+                    </span>
+                  </summary>
+                  {/* name, amount and deadline can all change; the plan recalculates on save */}
+                  <form action={updateGoal} className="fin-edit-form grid-cols-2">
+                    <input type="hidden" name="id" value={g.id} /><input type="hidden" name="m" value={m} />
+                    <label className="col-span-full grid gap-1"><span className="note">Nama</span><input name="name" defaultValue={g.name} className="field" required /></label>
+                    <label className="grid gap-1"><span className="note">Jumlah</span><input name="price" inputMode="numeric" defaultValue={g.price} className="field" required /></label>
+                    <label className="grid gap-1"><span className="note">Mau tercapai</span><input type="date" name="deadline" defaultValue={g.deadline ?? ''} min={now} className="field" /></label>
+                    <div className="col-span-full flex gap-2"><button className="btn btn-quiet">Simpan</button><button formAction={deleteGoal} formNoValidate className="note lift">hapus</button></div>
+                  </form>
+                </details>
               </li>
             ))}
             {P.goals.length === 0 && <li className="note border-t border-ink/15 py-3">Belum ada target.</li>}
+            {/* the emergency fund is a goal like the others, so it shows here with its own deadline */}
+            {!P.goals.some((g) => /darurat/i.test(g.name)) && P.spend > 0 && (
+              <li className="border-t border-ink/15 py-3">
+                <p>Dana darurat belum jadi target</p>
+                <p className="note">Saran: 3× pengeluaran rata-rata sebulan.</p>
+                <form action={addGoal} className="mt-2 grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                  <input type="hidden" name="m" value={m} /><input type="hidden" name="name" value="Dana darurat" />
+                  <label className="grid gap-1"><span className="note">Jumlah</span><input name="price" inputMode="numeric" defaultValue={Math.round((P.spend * 3) / 100000) * 100000} className="field" required /></label>
+                  <label className="grid gap-1"><span className="note">Mau tercapai</span><input type="date" name="deadline" min={now} className="field" required /></label>
+                  <button className="btn btn-quiet">Jadikan target</button>
+                </form>
+              </li>
+            )}
           </ul>
           <details className="fin-more">
             <summary>+ Tambah target</summary>
@@ -254,7 +277,7 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
               <input type="hidden" name="m" value={m} />
               <label className="col-span-full grid gap-1"><span className="note">Nama</span><input name="name" placeholder="Printer 3D" className="field" required /></label>
               <label className="grid gap-1"><span className="note">Harga</span><input name="price" inputMode="numeric" placeholder="5000000" className="field" required /></label>
-              <label className="grid gap-1"><span className="note">Tenggat</span><input type="date" name="deadline" className="field" /></label>
+              <label className="grid gap-1"><span className="note">Mau tercapai</span><input type="date" name="deadline" min={now} className="field" /></label>
               <button className="btn btn-quiet">Tambah</button>
             </form>
           </details>

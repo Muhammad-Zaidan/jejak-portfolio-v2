@@ -9,6 +9,7 @@ import { createClient } from '@supabase/supabase-js'
 import { sessionDb } from '@/lib/supabase'
 import { recordSignIn } from '@/lib/device'
 import { syncBankMail } from '@/lib/gmail'
+import { nextDue } from '@/lib/plan'
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
 const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean)
@@ -237,6 +238,51 @@ export async function addGoal(f: FormData) {
   const db = await requireOwner()
   check((await db.from('goals').insert({ name: s(f, 'name'), price: rupiah(f, 'price'), deadline: day(f, 'deadline') })).error)
   back(f)
+}
+
+export async function updateGoal(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('goals').update({ name: s(f, 'name'), price: rupiah(f, 'price'), deadline: day(f, 'deadline') }).eq('id', s(f, 'id'))).error)
+  back(f)
+}
+
+// ── Debts ───────────────────────────────────────────────────────────────
+
+const debtRow = (f: FormData) => ({
+  name: s(f, 'name'),
+  kind: s(f, 'kind') === 'paylater' ? 'paylater' : 'cicilan',
+  monthly: rupiah(f, 'monthly'),
+  day: Math.min(31, Math.max(1, Number(s(f, 'day')) || 5)),
+  left: Math.max(0, Math.round(Number(s(f, 'left')) || 0)),
+  next: day(f, 'next') ?? today(),
+})
+const toDebts = () => redirect('/admin/finance/debts')
+
+export async function addDebt(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('debts').insert(debtRow(f))).error)
+  toDebts()
+}
+
+export async function updateDebt(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('debts').update(debtRow(f)).eq('id', s(f, 'id'))).error)
+  toDebts()
+}
+
+export async function deleteDebt(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('debts').delete().eq('id', s(f, 'id'))).error)
+  toDebts()
+}
+
+/** One installment paid: one fewer left, the next due a month on. The money itself is the transaction already logged. */
+export async function payDebt(f: FormData) {
+  const db = await requireOwner()
+  const { data: d, error } = await db.from('debts').select('day, left, next').eq('id', s(f, 'id')).single()
+  check(error)
+  check((await db.from('debts').update({ left: Math.max(0, d!.left - 1), next: nextDue(d!.next, d!.day) }).eq('id', s(f, 'id'))).error)
+  toDebts()
 }
 
 export async function deleteGoal(f: FormData) {

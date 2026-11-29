@@ -2,6 +2,8 @@ import type { Account, Category, Tx } from './money'
 
 export type Income = { amount: number | string; day: number; starts: string; ends: string | null }
 export type Goal = { id: string; name: string; price: number | string; deadline: string | null }
+/** An online installment or paylater bill: `left` payments of `monthly` remain, due on `day`, the next one on or after `next`. */
+export type Debt = { monthly: number | string; day: number; left: number; next: string }
 
 const MONTH = 30.44 // average days per month, for spreading monthly figures over days
 const date = (s: string) => new Date(`${s}T00:00:00Z`)
@@ -18,6 +20,27 @@ export function incomeBetween(incomes: Income[], from: string, to: string) {
       const pay = `${last.slice(0, 8)}${String(Math.min(inc.day, +last.slice(8))).padStart(2, '0')}`
       if (pay > to) break
       if (pay > from && pay >= inc.starts && (!inc.ends || pay <= inc.ends)) sum += Number(inc.amount)
+    }
+  return sum
+}
+
+/** The due date one month after `due`, on `day` or the month's last day if shorter. */
+export function nextDue(due: string, day: number) {
+  const last = endOfMonth(due, 1)
+  return `${last.slice(0, 8)}${String(Math.min(day, +last.slice(8))).padStart(2, '0')}`
+}
+
+/** Installments falling due on days after `from`, up to and including `to`. Today's due is counted (not yet paid). */
+export function dueBetween(debts: Debt[], from: string, to: string) {
+  let sum = 0
+  for (const d of debts)
+    for (let k = 0, n = 0; n < d.left; k++) {
+      const last = endOfMonth(d.next, k)
+      const due = `${last.slice(0, 8)}${String(Math.min(d.day, +last.slice(8))).padStart(2, '0')}`
+      if (due > to) break
+      if (due < d.next) continue
+      n++
+      if (due >= from) sum += Number(d.monthly)
     }
   return sum
 }
@@ -43,21 +66,20 @@ export type GoalPlan = Goal & {
 }
 
 /**
- * The money plan. Keeps an emergency reserve untouched, funds goals in order of deadline from free savings plus what
- * income leaves after usual spending, and says how much may be spent per day until `until` so every goal still lands.
+ * The money plan. Funds goals (the emergency fund is one of them, with its own deadline) in order of deadline from
+ * savings plus what income leaves after usual spending and the installments due, and says how much may be spent per day until `until` so every goal still lands.
  */
-export function plan({ today, balance, spend, incomes, goals, until, reserveMonths = 3 }: {
+export function plan({ today, balance, spend, incomes, goals, until, debts = [] }: {
   today: string
   balance: number
   spend: number
   incomes: Income[]
   goals: Goal[]
   until: string
-  reserveMonths?: number
+  debts?: Debt[]
 }) {
-  const reserve = spend * reserveMonths
-  const free = balance - reserve
-  const cashAt = (d: string) => free + incomeBetween(incomes, today, d) - (spend * daysBetween(today, d)) / MONTH
+  const free = balance
+  const cashAt = (d: string) => free + incomeBetween(incomes, today, d) - dueBetween(debts, today, d) - (spend * daysBetween(today, d)) / MONTH
   const ordered = [...goals].sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'))
 
   let savings = Math.max(0, free)
@@ -76,11 +98,11 @@ export function plan({ today, balance, spend, incomes, goals, until, reserveMont
 
   const days = Math.max(1, daysBetween(today, until) + 1) // today counts
   const setAside = planned.reduce((a, g) => a + g.monthly, 0)
-  const left = Math.max(0, free) - planned.reduce((a, g) => a + g.fromSavings, 0) + incomeBetween(incomes, today, until) - (setAside * days) / MONTH
+  const left = Math.max(0, free) - planned.reduce((a, g) => a + g.fromSavings, 0) + incomeBetween(incomes, today, until) - dueBetween(debts, today, until) - (setAside * days) / MONTH
   const spendable = Math.max(0, left) // never a negative allowance
   return {
-    reserve, free, setAside, goals: planned, until, days, spendable, perDay: spendable / days,
-    /** Extra money needed to spend `perDay` every day until `until` and still keep the reserve and goals. */
+    free, setAside, due: dueBetween(debts, today, until), goals: planned, until, days, spendable, perDay: spendable / days,
+    /** Extra money needed to spend `perDay` every day until `until` and still pay installments and keep the goals. */
     need: (perDay: number) => Math.max(0, perDay * days - left),
   }
 }
@@ -105,9 +127,10 @@ export function beforeNextPay(incomes: Income[], today: string) {
  * The plan from raw finance rows. The allowance is worked out from the balance as it stood this morning (today's
  * spending added back), so `leftToday` is what may still be spent today.
  */
-export function planFrom({ tx, categories, accounts, incomes, goals, today, until }: {
+export function planFrom({ tx, categories, accounts, incomes, goals, today, until, debts = [] }: {
+  debts?: Debt[]
   tx: Tx[]
-  categories: Category[]
+  categories: (Category & { name?: string })[]
   accounts: Account[]
   incomes: Income[]
   goals: Goal[]
@@ -118,7 +141,9 @@ export function planFrom({ tx, categories, accounts, incomes, goals, today, unti
   const expenses = tx.filter((t) => isExpense.has(t.category_id))
   const total = accounts.reduce((a, x) => a + Number(x.opening_balance), 0) + tx.reduce((a, t) => a + (isExpense.has(t.category_id) ? -1 : 1) * Number(t.amount), 0)
   const spentToday = expenses.filter((t) => t.date === today).reduce((a, t) => a + Number(t.amount), 0)
-  const spend = averageSpend(expenses, today)
-  const p = plan({ today, balance: total + spentToday, spend, incomes, goals, until })
+  // with debts recorded, installments are counted by their due dates, so past payments leave the usual spending
+  const installment = new Set(debts.length ? categories.filter((c) => /cicilan|paylater/i.test(c.name ?? '')).map((c) => c.id) : [])
+  const spend = averageSpend(expenses.filter((t) => !installment.has(t.category_id)), today)
+  const p = plan({ today, balance: total + spentToday, spend, incomes, goals, until, debts })
   return { ...p, spend, spentToday, leftToday: p.perDay - spentToday }
 }
