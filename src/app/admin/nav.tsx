@@ -2,11 +2,12 @@
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 
-// Grouped by what the place is for: the day, the owner's own life, the public site, the account.
+// Grouped by what the place is for: the day, money, the owner's own life, the public site, the account.
 // The command palette and the phone's "Lainnya" sheet read the same list.
 export const groups = [
   { label: '', items: [['/admin', 'Hari ini']] },
-  { label: 'Pribadi', items: [['/admin/finance', 'Keuangan'], ['/admin/finance/insights', 'Analisis'], ['/admin/calendar', 'Kalender'], ['/admin/entries?kind=notes', 'Catatan']] },
+  { label: 'Keuangan', items: [['/admin/finance', 'Arus kas & rencana'], ['/admin/finance/insights', 'Analisis']] },
+  { label: 'Pribadi', items: [['/admin/calendar', 'Kalender'], ['/admin/entries?kind=notes', 'Catatan']] },
   { label: 'Situs publik', items: [['/admin/entries', 'Tulisan'], ['/admin/entries?category=project', 'Proyek'], ['/admin/comments', 'Komentar'], ['/admin/messages', 'Pesan'], ['/admin/site', 'Tampilan situs']] },
   { label: 'Akun', items: [['/admin/devices', 'Perangkat & koneksi']] },
 ] as const satisfies readonly { label: string; items: readonly (readonly [string, string])[] }[]

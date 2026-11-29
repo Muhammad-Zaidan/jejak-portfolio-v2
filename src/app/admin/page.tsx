@@ -5,7 +5,7 @@ import { eventDay, eventTime, listEvents, type CalEvent } from '@/lib/gcal'
 import { idr, requireOwner, today, TZ } from '@/lib/owner'
 import { beforeNextPay, planFrom } from '@/lib/plan'
 import { summarize } from '@/lib/money'
-import { addTransaction, quickCapture } from './actions'
+import { addTransaction, quickCapture, syncMailNow } from './actions'
 
 /**
  * The page opened every morning: the day's agenda, money so far, what is waiting for an answer, and the two things
@@ -13,7 +13,7 @@ import { addTransaction, quickCapture } from './actions'
  */
 export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const db = await requireOwner()
-  const { captured, logged } = await searchParams
+  const { captured, logged, synced } = await searchParams
   const d0 = today()
   const d1 = today(1)
   const month = d0.slice(0, 7)
@@ -118,6 +118,11 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
           </div>
           <p className="note mt-3">Sisa jatah jajan hari ini</p>
           <p className={`text-4xl tabular-nums ${P.leftToday < 0 ? 'text-accent' : ''}`}>{idr(P.leftToday)}</p>
+          <form action={syncMailNow} className="mt-3 flex flex-wrap items-center gap-3">
+            <input type="hidden" name="to" value="/admin" />
+            <button className="btn btn-quiet">Sinkron email bank</button>
+            {typeof synced === 'string' && <span role="status" className="note">{synced === 'not-connected' ? 'Google belum terhubung.' : synced === '0' ? 'Tidak ada transaksi baru.' : `${synced} transaksi baru masuk.`}</span>}
+          </form>
           {(unclear.count ?? 0) > 0 && (
             <Link href="/admin/finance/review" className="mt-2 flex items-center gap-2 text-sm"><span className="badge">{unclear.count}</span> transaksi dari email perlu judul →</Link>
           )}
