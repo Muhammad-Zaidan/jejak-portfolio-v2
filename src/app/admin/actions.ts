@@ -276,11 +276,21 @@ export async function deleteDebt(f: FormData) {
   toDebts()
 }
 
-/** One installment paid: one fewer left, the next due a month on. The money itself is the transaction already logged. */
+/**
+ * One installment paid from the debts page: records the payment as spending under "Cicilan & paylater", then moves the
+ * bill on (one fewer left, next due a month later). The bank email of the same payment is matched to it on sync.
+ */
 export async function payDebt(f: FormData) {
   const db = await requireOwner()
-  const { data: d, error } = await db.from('debts').select('day, left, next').eq('id', s(f, 'id')).single()
+  const { data: d, error } = await db.from('debts').select('name, day, left, next').eq('id', s(f, 'id')).single()
   check(error)
+  let { data: cat } = await db.from('categories').select('id').eq('kind', 'expense').eq('name', 'Cicilan & paylater').maybeSingle()
+  if (!cat) {
+    const made = await db.from('categories').insert({ name: 'Cicilan & paylater', kind: 'expense' }).select('id').single()
+    check(made.error)
+    cat = made.data
+  }
+  check((await db.from('transactions').insert({ date: day(f, 'date') ?? today(), amount: rupiah(f, 'amount'), account_id: s(f, 'account_id'), category_id: cat!.id, note: `Bayar ${d!.name}`, reviewed: true })).error)
   check((await db.from('debts').update({ left: Math.max(0, d!.left - 1), next: nextDue(d!.next, d!.day) }).eq('id', s(f, 'id'))).error)
   toDebts()
 }

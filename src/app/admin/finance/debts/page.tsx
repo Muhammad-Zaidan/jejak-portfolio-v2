@@ -24,12 +24,13 @@ function Fields({ d }: { d?: Debt }) {
 
 /**
  * Online installments and paylater. Each one says what is left and when the next bill is due; the daily allowance
- * already sets those bills aside. "Sudah bayar" only moves the bill on: the money is the transaction already logged.
+ * already sets those bills aside. "Bayar" logs the payment as a transaction and moves the bill on a month.
  */
 export default async function Debts() {
   const db = await requireOwner()
-  const { data, error } = await db.from('debts').select('*').order('next')
-  if (error) throw new Error(error.message)
+  const [{ data, error }, accounts] = await Promise.all([db.from('debts').select('*').order('next'), db.from('accounts').select('id, name').order('name')])
+  if (error || accounts.error) throw new Error((error ?? accounts.error)!.message)
+  const usual = accounts.data!.find((a) => a.name === 'Mandiri')?.id ?? accounts.data![0]?.id
   const debts = data as Debt[]
   const open = debts.filter((d) => d.left > 0)
   const done = debts.filter((d) => d.left === 0)
@@ -69,9 +70,15 @@ export default async function Debts() {
                   <div className="col-span-full flex gap-2"><button className="btn btn-quiet">Simpan</button><button formAction={deleteDebt} formNoValidate className="note lift">hapus</button></div>
                 </form>
               </details>
-              <form action={payDebt} className="mt-2">
+              {/* paying here logs the spending too, so nothing has to be entered twice */}
+              <form action={payDebt} className="mt-2 flex flex-wrap items-end gap-2">
                 <input type="hidden" name="id" value={d.id} />
-                <button className="btn btn-quiet">Sudah bayar bulan ini</button>
+                <label className="grid gap-1"><span className="note">Dibayar</span><input name="amount" inputMode="numeric" defaultValue={Number(d.monthly)} className="field w-32!" required /></label>
+                <label className="grid gap-1"><span className="note">Dari</span>
+                  <select name="account_id" defaultValue={usual} className="field">{accounts.data!.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+                </label>
+                <label className="grid gap-1"><span className="note">Tanggal</span><input name="date" type="date" defaultValue={now} className="field" /></label>
+                <button className="btn">Bayar</button>
               </form>
             </li>
           ))}
@@ -87,8 +94,8 @@ export default async function Debts() {
       </section>
 
       <p className="note">
-        Tagihan yang jatuh tempo sebelum gajian sudah disisihkan dari jatah jajan. Setelah bayar (tercatat dari email bank atau
-        dicatat sendiri), tekan <b>Sudah bayar</b> supaya tagihannya maju ke bulan depan.
+        Tagihan yang jatuh tempo sebelum gajian sudah disisihkan dari jatah jajan. Setelah membayar, tekan <b>Bayar</b>: pembayarannya
+        tercatat di arus kas dan tagihannya maju ke bulan depan. Email bank untuk pembayaran yang sama tidak akan tercatat dua kali.
       </p>
 
       {done.length > 0 && (
