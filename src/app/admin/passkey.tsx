@@ -9,6 +9,8 @@ const say = (e: { message?: string; code?: string }) => {
   const s = `${e.code} ${e.message}`
   if (/abort|cancel|NotAllowed/i.test(s)) return 'Dibatalkan.'
   if (/disabled/i.test(s)) return 'Passkey belum aktif di server.'
+  // Safari refuses passkeys on shared hosts like *.vercel.app (a public suffix); a custom domain fixes it
+  if (/RP ID|relying party/i.test(s)) return 'Safari di iPhone belum mengizinkan passkey di alamat *.vercel.app. Masuk lewat link email dulu; passkey bisa dipakai setelah situs punya domain sendiri.'
   if (/not found|no credential|unknown/i.test(s)) return 'Belum ada passkey di perangkat ini. Masuk lewat email dulu.'
   return e.message ?? 'Gagal.'
 }
