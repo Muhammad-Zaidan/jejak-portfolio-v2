@@ -45,17 +45,21 @@ export function nextDue(due: string, day: number) {
 
 /** Installments falling due on days after `from`, up to and including `to`. Today's due is counted (not yet paid). */
 export function dueBetween(debts: Debt[], from: string, to: string) {
-  let sum = 0
+  return debtDues(debts).filter((x) => x.date >= from && x.date <= to).reduce((a, x) => a + x.amount, 0)
+}
+
+/** Every installment still to pay, by its due date: `left` of them, one a month from `next` on the debt's due day. */
+export function debtDues<D extends Debt>(debts: D[]) {
+  const out: { date: string; amount: number; debt: D }[] = []
   for (const d of debts)
     for (let k = 0, n = 0; n < d.left; k++) {
       const last = endOfMonth(d.next, k)
       const due = `${last.slice(0, 8)}${String(Math.min(d.day, +last.slice(8))).padStart(2, '0')}`
-      if (due > to) break
       if (due < d.next) continue
       n++
-      if (due >= from) sum += Number(d.monthly)
+      out.push({ date: due, amount: Number(d.monthly), debt: d })
     }
-  return sum
+  return out.sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /** Average spending per month over the last three full months, counting only months that have any spending. */
@@ -82,7 +86,7 @@ export type GoalPlan = Goal & {
  * The money plan. Funds goals (the emergency fund is one of them, with its own deadline) in order of deadline from
  * savings plus what income leaves after usual spending and the installments due, and says how much may be spent per day until `until` so every goal still lands.
  */
-export function plan({ today, balance, spend, incomes, goals, until, debts = [] }: {
+export function plan({ today, balance, spend, incomes, goals, until, debts = [], horizon = null }: {
   today: string
   balance: number
   spend: number
@@ -90,10 +94,15 @@ export function plan({ today, balance, spend, incomes, goals, until, debts = [] 
   goals: Goal[]
   until: string
   debts?: Debt[]
+  /** The plan's end: goals without a deadline aim for it, and goals due after it are left out of the plan. */
+  horizon?: string | null
 }) {
   const free = balance
   const cashAt = (d: string) => free + incomeBetween(incomes, today, d) - dueBetween(debts, today, d) - (spend * daysBetween(today, d)) / MONTH
-  const ordered = [...goals].sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'))
+  const inRange = horizon ? goals.filter((g) => !g.deadline || g.deadline <= horizon).map((g) => ({ ...g, deadline: g.deadline ?? horizon })) : goals
+  const outside = goals.filter((g) => !inRange.some((x) => x.id === g.id))
+  const ordered = [...inRange].sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'))
+  const reach = horizon ? Math.max(0, Math.round(daysBetween(today, horizon) / MONTH)) + 1 : 36 // months to look ahead
 
   let savings = Math.max(0, free)
   let needed = 0
@@ -103,7 +112,7 @@ export function plan({ today, balance, spend, incomes, goals, until, debts = [] 
     const fromSavings = Math.min(savings, price)
     savings -= fromSavings
     let buy: string | null = cashAt(today) >= needed ? today : null
-    for (let k = 0; !buy && k < 36; k++) if (cashAt(endOfMonth(today, k)) >= needed) buy = endOfMonth(today, k)
+    for (let k = 0; !buy && k < reach; k++) if (cashAt(endOfMonth(today, k)) >= needed) buy = endOfMonth(today, k)
     const by = g.deadline ?? buy
     const months = by ? Math.max(1, daysBetween(today, by) / MONTH) : 36
     return { ...g, price, fromSavings, monthly: (price - fromSavings) / months, buy, onTrack: !!buy && (!g.deadline || buy <= g.deadline) }
@@ -114,11 +123,15 @@ export function plan({ today, balance, spend, incomes, goals, until, debts = [] 
   const left = Math.max(0, free) - planned.reduce((a, g) => a + g.fromSavings, 0) + incomeBetween(incomes, today, until) - dueBetween(debts, today, until) - (setAside * days) / MONTH
   const spendable = Math.max(0, left) // never a negative allowance
   return {
-    free, setAside, due: dueBetween(debts, today, until), goals: planned, until, days, spendable, perDay: spendable / days,
+    free, setAside, due: dueBetween(debts, today, until), horizon, outside, debtsInRange: horizon ? dueBetween(debts, today, horizon) : 0, goals: planned, until, days, spendable, perDay: spendable / days,
     /** Extra money needed to spend `perDay` every day until `until` and still pay installments and keep the goals. */
     need: (perDay: number) => Math.max(0, perDay * days - left),
   }
 }
+
+/** The plan's end as set, else the day the last planned income ends; null when neither is known. */
+export const planHorizon = (set: string | null | undefined, incomes: Income[]) =>
+  set || (incomes.every((i) => i.ends) ? incomes.map((i) => i.ends!).sort().at(-1) ?? null : null)
 
 /** The day before the next pay day of any running income, or null when none is coming. */
 export function beforeNextPay(incomes: Income[], today: string) {
@@ -140,7 +153,8 @@ export function beforeNextPay(incomes: Income[], today: string) {
  * The plan from raw finance rows. The allowance is worked out from the balance as it stood this morning (today's
  * spending added back), so `leftToday` is what may still be spent today.
  */
-export function planFrom({ tx, categories, accounts, incomes, goals, today, until, debts = [] }: {
+export function planFrom({ tx, categories, accounts, incomes, goals, today, until, debts = [], horizon = null }: {
+  horizon?: string | null
   debts?: Debt[]
   tx: Tx[]
   categories: (Category & { name?: string })[]
@@ -157,6 +171,6 @@ export function planFrom({ tx, categories, accounts, incomes, goals, today, unti
   // with debts recorded, installments are counted by their due dates, so past payments leave the usual spending
   const installment = new Set(debts.length ? categories.filter((c) => /cicilan|paylater/i.test(c.name ?? '')).map((c) => c.id) : [])
   const spend = averageSpend(expenses.filter((t) => !installment.has(t.category_id)), today)
-  const p = plan({ today, balance: total + spentToday, spend, incomes, goals, until, debts })
+  const p = plan({ today, balance: total + spentToday, spend, incomes, goals, until, debts, horizon })
   return { ...p, spend, spentToday, leftToday: p.perDay - spentToday }
 }

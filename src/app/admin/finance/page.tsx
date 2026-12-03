@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { summarize } from '@/lib/money'
-import { beforeNextPay, planFrom } from '@/lib/plan'
+import { beforeNextPay, planFrom, planHorizon } from '@/lib/plan'
 import { idr, requireOwner, today } from '@/lib/owner'
-import { addAccount, addCategory, addGoal, addIncome, addTransaction, deleteGoal, updateGoal, deleteIncome, deleteTransaction, reviewTx, setBudget } from '../actions'
+import { addAccount, addCategory, addGoal, addIncome, addTransaction, deleteGoal, updateGoal, setHorizon, deleteIncome, deleteTransaction, reviewTx, setBudget } from '../actions'
 
 const shift = (m: string, by: number) => {
   const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + by, 1))
@@ -34,7 +34,7 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
   const { m: raw, until: rawUntil, want: rawWant } = await searchParams
   const m = typeof raw === 'string' && /^\d{4}-\d{2}$/.test(raw) ? raw : today().slice(0, 7)
 
-  const [accounts, categories, budgets, tx, incomes, goals, debts] = await Promise.all([
+  const [accounts, categories, budgets, tx, incomes, goals, debts, settings] = await Promise.all([
     db.from('accounts').select('*').order('name'),
     db.from('categories').select('*').order('kind').order('name'),
     db.from('budgets').select('*').eq('month', `${m}-01`),
@@ -43,8 +43,9 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
     db.from('incomes').select('*').order('starts'),
     db.from('goals').select('*').order('created_at'),
     db.from('debts').select('monthly, day, left, next').gt('left', 0),
+    db.from('finance_settings').select('horizon').maybeSingle(),
   ])
-  for (const r of [accounts, categories, budgets, tx, incomes, goals, debts]) if (r.error) throw new Error(r.error.message)
+  for (const r of [accounts, categories, budgets, tx, incomes, goals, debts, settings]) if (r.error) throw new Error(r.error.message)
   const A = accounts.data!, C = categories.data!, T = tx.data!
   const { balance, byCategory, income, expense } = summarize(T, C, A, m)
   const total = [...balance.values()].reduce((a, b) => a + b, 0)
@@ -69,7 +70,8 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
   const now = today()
   const monthEnd = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7), 0)).toISOString().slice(0, 10)
   const until = typeof rawUntil === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawUntil) && rawUntil >= now ? rawUntil : (beforeNextPay(incomes.data!, now) ?? monthEnd)
-  const P = planFrom({ tx: T, categories: C, accounts: A, incomes: incomes.data!, goals: goals.data!, today: now, until, debts: debts.data! })
+  const horizon = planHorizon(settings.data?.horizon, incomes.data!)
+  const P = planFrom({ tx: T, categories: C, accounts: A, incomes: incomes.data!, goals: goals.data!, today: now, until, debts: debts.data!, horizon })
   const want = Number(String(rawWant ?? '').replace(/[^\d]/g, '')) || 25000
   const need = P.need(want)
   const pays = nextPays(incomes.data!, now)
@@ -233,7 +235,20 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
       <section className="grid gap-8 md:grid-cols-2">
         <div className="card">
           <h2 className="text-xl font-semibold">Target</h2>
+          {/* the plan's span: goals, income and debts after it are left out of every figure */}
+          <form action={setHorizon} className="mt-2 flex flex-wrap items-end gap-2">
+            <input type="hidden" name="m" value={m} />
+            <label className="grid gap-1"><span className="note">Rencana sampai</span><input type="date" name="horizon" defaultValue={horizon ?? ''} min={now} className="field" /></label>
+            <button className="btn btn-quiet">Simpan</button>
+          </form>
+          <p className="note mt-1">{horizon ? <>Dihitung dari pendapatan dan hutang sampai {longDate(horizon)}. Target tanpa tenggat dikejar sampai tanggal itu.</> : 'Belum ada batas: target dihitung sampai 3 tahun ke depan.'}</p>
           <ul className="mt-3">
+            {P.debtsInRange > 0 && (
+              <li className="border-t border-ink/15 py-3">
+                <span className="flex justify-between gap-3"><Link href="/admin/finance/debts" className="link">Hutang sampai {longDate(horizon!)}</Link><span className="tabular-nums">{idr(P.debtsInRange)}</span></span>
+                <span className="note">Cicilan dan paylater yang jatuh tempo dalam rentang rencana, sudah dihitung sebelum target lain</span>
+              </li>
+            )}
             {P.goals.map((g) => (
               <li key={g.id} className="border-t border-ink/15 py-3">
                 <details className="fin-edit">
@@ -256,7 +271,13 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
                 </details>
               </li>
             ))}
-            {P.goals.length === 0 && <li className="note border-t border-ink/15 py-3">Belum ada target.</li>}
+            {P.goals.length === 0 && <li className="note border-t border-ink/15 py-3">Belum ada target dalam rentang ini.</li>}
+            {P.outside.map((g) => (
+              <li key={g.id} className="flex justify-between gap-3 border-t border-ink/15 py-3 opacity-60">
+                <span>{g.name} <span className="note">· tenggat {longDate(g.deadline!)}, di luar rentang, tidak dihitung</span></span>
+                <span className="tabular-nums">{idr(Number(g.price))}</span>
+              </li>
+            ))}
             {/* the emergency fund is a goal like the others, so it shows here with its own deadline */}
             {!P.goals.some((g) => /darurat/i.test(g.name)) && P.spend > 0 && (
               <li className="border-t border-ink/15 py-3">

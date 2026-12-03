@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { averageSpend, beforeNextPay, debtMatches, dueBetween, nextDue, incomeBetween, plan, planFrom } from '../src/lib/plan.ts'
+import { averageSpend, beforeNextPay, debtDues, debtMatches, dueBetween, nextDue, incomeBetween, plan, planFrom } from '../src/lib/plan.ts'
 
 const stipend = { amount: 3500000, day: 25, starts: '2026-01-01', ends: '2027-02-25' }
 
@@ -88,4 +88,23 @@ test('a transaction of the same amount near a due date is offered as that bill',
     { id: 'd', amount: 50000, date: '2026-12-30' }, // that debt is paid off
   ])
   assert.deepEqual(m.map((x) => `${x.tx.id}:${x.debt.id}`), ['a:k'])
+})
+
+test('debts fall due month by month as their tenor and due day say', () => {
+  const dues = debtDues([
+    { monthly: 399110, day: 25, left: 3, next: '2027-01-25' },
+    { monthly: 671249, day: 1, left: 1, next: '2027-01-01' },
+  ])
+  assert.deepEqual(dues.map((x) => `${x.date} ${x.amount}`), ['2027-01-01 671249', '2027-01-25 399110', '2027-02-25 399110', '2027-03-25 399110'])
+})
+
+test('the plan runs to its end date: open goals aim for it, later goals stay out', () => {
+  const p = plan({
+    today: '2026-12-03', balance: 0, spend: 0, incomes: [stipend], until: '2026-12-24', horizon: '2027-02-25',
+    goals: [{ id: 'a', name: 'Dana darurat', price: 3000000, deadline: null }, { id: 'b', name: 'Laptop', price: 9000000, deadline: '2027-06-30' }],
+    debts: [{ monthly: 500000, day: 1, left: 12, next: '2027-01-01' }],
+  })
+  assert.deepEqual(p.goals.map((g) => [g.id, g.deadline]), [['a', '2027-02-25']])
+  assert.deepEqual(p.outside.map((g) => g.id), ['b'])
+  assert.equal(p.debtsInRange, 1000000) // Jan and Feb only, not the ten after
 })

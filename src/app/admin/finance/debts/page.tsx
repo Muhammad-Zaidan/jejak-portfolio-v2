@@ -1,5 +1,5 @@
 import { idr, requireOwner, today } from '@/lib/owner'
-import { debtMatches } from '@/lib/plan'
+import { debtDues, debtMatches } from '@/lib/plan'
 import { addDebt, answerDebtMatch, deleteDebt, markDebtDone, markDebtPaid, payDebt, updateDebt } from '../../actions'
 
 export const instant = false
@@ -42,8 +42,12 @@ export default async function Debts() {
   const done = debts.filter((d) => d.left === 0)
   const now = today()
   const owed = open.reduce((a, d) => a + Number(d.monthly) * d.left, 0)
-  const monthly = open.reduce((a, d) => a + Number(d.monthly), 0)
-  const soon = open.filter((d) => d.next <= today(30))
+  // what falls due in each month, from each debt's tenor and due day (bills of different months never add up)
+  const byMonth = new Map<string, { date: string; amount: number; debt: Debt }[]>()
+  for (const x of debtDues(open)) byMonth.set(x.date.slice(0, 7), [...(byMonth.get(x.date.slice(0, 7)) ?? []), x])
+  const months = [...byMonth.entries()]
+  const sum = (list: { amount: number }[]) => list.reduce((a, x) => a + x.amount, 0)
+  const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
   const matches = debtMatches(open, recent.data!)
 
   return (
@@ -55,9 +59,23 @@ export default async function Debts() {
 
       <dl className="fin-stats grid gap-6 sm:grid-cols-3">
         <div><dt className="note">Sisa hutang</dt><dd className="text-3xl tabular-nums">{idr(owed)}</dd></div>
-        <div><dt className="note">Per bulan</dt><dd className="text-3xl tabular-nums">{idr(monthly)}</dd></div>
-        <div><dt className="note">Jatuh tempo 30 hari</dt><dd className="text-3xl tabular-nums">{idr(soon.reduce((a, d) => a + Number(d.monthly), 0))}</dd></div>
+        <div><dt className="note">Tagihan {months[0] ? monthName(months[0][0]) : 'berikutnya'}</dt><dd className="text-3xl tabular-nums">{idr(months[0] ? sum(months[0][1]) : 0)}</dd></div>
+        <div><dt className="note">Lunas semua</dt><dd className="text-3xl">{months.length ? monthName(months.at(-1)![0]) : '—'}</dd></div>
       </dl>
+
+      {months.length > 0 && (
+        <section className="card">
+          <h2 className="text-xl font-semibold">Jadwal per bulan</h2>
+          <ul className="mt-3">
+            {months.map(([m, list]) => (
+              <li key={m} className="grid gap-1 border-t border-ink/15 py-3">
+                <span className="flex justify-between gap-3"><span className="capitalize">{monthName(m)}</span><span className="tabular-nums font-semibold">{idr(sum(list))}</span></span>
+                <span className="note">{list.map((x) => `${x.debt.name} ${idr(x.amount)} (tgl ${+x.date.slice(8)})`).join(' · ')}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {matches.length > 0 && (
         <section className="card grid gap-3">

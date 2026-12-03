@@ -240,6 +240,13 @@ export async function addGoal(f: FormData) {
   back(f)
 }
 
+/** The end of the money plan; empty clears it (then it runs to the last planned income). */
+export async function setHorizon(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('finance_settings').upsert({ id: 1, horizon: day(f, 'horizon') })).error)
+  back(f)
+}
+
 export async function updateGoal(f: FormData) {
   const db = await requireOwner()
   check((await db.from('goals').update({ name: s(f, 'name'), price: rupiah(f, 'price'), deadline: day(f, 'deadline') }).eq('id', s(f, 'id'))).error)

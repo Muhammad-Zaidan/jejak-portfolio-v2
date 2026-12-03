@@ -3,7 +3,7 @@ import { after } from 'next/server'
 import { syncBankMail } from '@/lib/gmail'
 import { eventDay, eventTime, listEvents, type CalEvent } from '@/lib/gcal'
 import { idr, requireOwner, today, TZ } from '@/lib/owner'
-import { beforeNextPay, debtMatches, planFrom } from '@/lib/plan'
+import { beforeNextPay, debtMatches, planFrom, planHorizon } from '@/lib/plan'
 import { summarize } from '@/lib/money'
 import { addTransaction, quickCapture, syncMailNow } from './actions'
 
@@ -19,7 +19,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const month = d0.slice(0, 7)
   const nextMonth = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 1)).toISOString().slice(0, 10)
 
-  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, debts, unlinked, unclear] = await Promise.all([
+  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, debts, settings, unlinked, unclear] = await Promise.all([
     listEvents(db, d0, d1).catch((e: Error) => e),
     db.from('transactions').select('amount, date, account_id, categories!inner(kind)').eq('categories.kind', 'expense').gte('date', `${month}-01`).lt('date', nextMonth).order('created_at', { ascending: false }),
     db.from('budgets').select('amount').eq('month', `${month}-01`),
@@ -36,6 +36,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
     db.from('incomes').select('amount, day, starts, ends'),
     db.from('goals').select('id, name, price, deadline'),
     db.from('debts').select('id, monthly, day, left, next').gt('left', 0),
+    db.from('finance_settings').select('horizon').maybeSingle(),
     db.from('transactions').select('id, amount, date, categories!inner(kind)').eq('categories.kind', 'expense').is('debt_id', null).eq('not_debt', false).gte('date', today(-60)),
     db.from('transactions').select('id', { count: 'exact', head: true }).eq('reviewed', false),
   ])
@@ -48,7 +49,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const monthEnd = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 0)).toISOString().slice(0, 10)
   const { balance } = summarize(allTx.data ?? [], allCategories.data ?? [], allAccounts.data ?? [], month)
   const total = [...balance.values()].reduce((a, b) => a + b, 0)
-  const P = planFrom({ tx: allTx.data ?? [], categories: allCategories.data ?? [], accounts: allAccounts.data ?? [], incomes: incomes.data ?? [], goals: goals.data ?? [], debts: debts.data ?? [], today: d0, until: beforeNextPay(incomes.data ?? [], d0) ?? monthEnd })
+  const P = planFrom({ tx: allTx.data ?? [], categories: allCategories.data ?? [], accounts: allAccounts.data ?? [], incomes: incomes.data ?? [], goals: goals.data ?? [], debts: debts.data ?? [], horizon: planHorizon(settings.data?.horizon, incomes.data ?? []), today: d0, until: beforeNextPay(incomes.data ?? [], d0) ?? monthEnd })
   const answered = new Set((comments.data ?? []).filter((c) => c.by_owner && c.parent_id).map((c) => c.parent_id))
   const waiting = (comments.data ?? []).filter((c) => !c.by_owner && !answered.has(c.id))
   // the quick expense form starts on the account used last
