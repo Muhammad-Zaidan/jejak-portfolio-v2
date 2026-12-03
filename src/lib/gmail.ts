@@ -83,7 +83,7 @@ export async function syncBankMail(db: Db, opts: { force?: boolean } = {}) {
     const date = new Date(+m.internalDate).toLocaleDateString('en-CA', { timeZone: process.env.TIMEZONE ?? 'Asia/Jakarta' })
     // an installment already paid from the debts page: link this email to it instead of logging it twice
     if (p.kind === 'expense') {
-      const { data: paid } = await db.from('transactions').select('id').is('external_id', null).like('note', 'Bayar %').eq('amount', p.amount).eq('date', date).limit(1).maybeSingle()
+      const { data: paid } = await db.from('transactions').select('id').is('external_id', null).not('debt_id', 'is', null).eq('amount', p.amount).eq('date', date).limit(1).maybeSingle()
       if (paid) {
         await db.from('transactions').update({ external_id: `gmail:${id}` }).eq('id', paid.id)
         continue

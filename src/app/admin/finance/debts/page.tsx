@@ -1,5 +1,6 @@
 import { idr, requireOwner, today } from '@/lib/owner'
-import { addDebt, deleteDebt, payDebt, updateDebt } from '../../actions'
+import { debtMatches } from '@/lib/plan'
+import { addDebt, answerDebtMatch, deleteDebt, markDebtDone, markDebtPaid, payDebt, updateDebt } from '../../actions'
 
 export const instant = false
 
@@ -28,8 +29,13 @@ function Fields({ d }: { d?: Debt }) {
  */
 export default async function Debts() {
   const db = await requireOwner()
-  const [{ data, error }, accounts] = await Promise.all([db.from('debts').select('*').order('next'), db.from('accounts').select('id, name').order('name')])
-  if (error || accounts.error) throw new Error((error ?? accounts.error)!.message)
+  const [{ data, error }, accounts, recent] = await Promise.all([
+    db.from('debts').select('*').order('next'),
+    db.from('accounts').select('id, name').order('name'),
+    // spending not yet tied to a bill, for "is this a payment?"
+    db.from('transactions').select('id, amount, date, note, categories!inner(kind)').eq('categories.kind', 'expense').is('debt_id', null).eq('not_debt', false).gte('date', today(-60)),
+  ])
+  if (error || accounts.error || recent.error) throw new Error((error ?? accounts.error ?? recent.error)!.message)
   const usual = accounts.data!.find((a) => a.name === 'Mandiri')?.id ?? accounts.data![0]?.id
   const debts = data as Debt[]
   const open = debts.filter((d) => d.left > 0)
@@ -38,6 +44,7 @@ export default async function Debts() {
   const owed = open.reduce((a, d) => a + Number(d.monthly) * d.left, 0)
   const monthly = open.reduce((a, d) => a + Number(d.monthly), 0)
   const soon = open.filter((d) => d.next <= today(30))
+  const matches = debtMatches(open, recent.data!)
 
   return (
     <div className="grid max-w-4xl gap-10">
@@ -51,6 +58,23 @@ export default async function Debts() {
         <div><dt className="note">Per bulan</dt><dd className="text-3xl tabular-nums">{idr(monthly)}</dd></div>
         <div><dt className="note">Jatuh tempo 30 hari</dt><dd className="text-3xl tabular-nums">{idr(soon.reduce((a, d) => a + Number(d.monthly), 0))}</dd></div>
       </dl>
+
+      {matches.length > 0 && (
+        <section className="card grid gap-3">
+          <h2 className="text-xl font-semibold">Ini bayar tagihan?</h2>
+          {matches.map(({ debt, tx }) => (
+            <form key={tx.id} action={answerDebtMatch} className="grid gap-2 border-t border-ink/15 pt-3">
+              <input type="hidden" name="tx" value={tx.id} /><input type="hidden" name="debt" value={debt.id} />
+              <p>{tx.note || 'Transaksi'} <span className="note">· {longDate(tx.date)}</span> <span className="tabular-nums">{idr(Number(tx.amount))}</span></p>
+              <p className="note">Jumlahnya sama dengan tagihan <b>{debt.name}</b> yang jatuh tempo {longDate(debt.next)}.</p>
+              <div className="flex gap-2">
+                <button name="answer" value="yes" className="btn">Ya, ini bayar {debt.name}</button>
+                <button name="answer" value="no" className="btn btn-quiet">Bukan</button>
+              </div>
+            </form>
+          ))}
+        </section>
+      )}
 
       <section className="card">
         <h2 className="text-xl font-semibold">Berjalan</h2>
@@ -67,7 +91,7 @@ export default async function Debts() {
                 <form action={updateDebt} className="fin-edit-form grid-cols-2">
                   <input type="hidden" name="id" value={d.id} />
                   <Fields d={d} />
-                  <div className="col-span-full flex gap-2"><button className="btn btn-quiet">Simpan</button><button formAction={deleteDebt} formNoValidate className="note lift">hapus</button></div>
+                  <div className="col-span-full flex flex-wrap gap-3"><button className="btn btn-quiet">Simpan</button><button formAction={markDebtDone} formNoValidate className="note lift">tandai lunas semua</button><button formAction={deleteDebt} formNoValidate className="note lift">hapus</button></div>
                 </form>
               </details>
               {/* paying here logs the spending too, so nothing has to be entered twice */}
@@ -79,6 +103,8 @@ export default async function Debts() {
                 </label>
                 <label className="grid gap-1"><span className="note">Tanggal</span><input name="date" type="date" defaultValue={now} className="field" /></label>
                 <button className="btn">Bayar</button>
+                {/* already paid and logged some other way: just move the bill on */}
+                <button formAction={markDebtPaid} formNoValidate className="note lift">tandai sudah dibayar</button>
               </form>
             </li>
           ))}
@@ -95,7 +121,8 @@ export default async function Debts() {
 
       <p className="note">
         Tagihan yang jatuh tempo sebelum gajian sudah disisihkan dari jatah jajan. Setelah membayar, tekan <b>Bayar</b>: pembayarannya
-        tercatat di arus kas dan tagihannya maju ke bulan depan. Email bank untuk pembayaran yang sama tidak akan tercatat dua kali.
+        tercatat di arus kas dan tagihannya maju ke bulan depan. Sudah tercatat dengan cara lain? Pakai <b>tandai sudah dibayar</b>.
+        Transaksi yang jumlahnya sama dengan tagihan akan ditanyakan di atas.
       </p>
 
       {done.length > 0 && (

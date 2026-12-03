@@ -3,7 +3,7 @@ import { after } from 'next/server'
 import { syncBankMail } from '@/lib/gmail'
 import { eventDay, eventTime, listEvents, type CalEvent } from '@/lib/gcal'
 import { idr, requireOwner, today, TZ } from '@/lib/owner'
-import { beforeNextPay, planFrom } from '@/lib/plan'
+import { beforeNextPay, debtMatches, planFrom } from '@/lib/plan'
 import { summarize } from '@/lib/money'
 import { addTransaction, quickCapture, syncMailNow } from './actions'
 
@@ -19,7 +19,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const month = d0.slice(0, 7)
   const nextMonth = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 1)).toISOString().slice(0, 10)
 
-  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, debts, unclear] = await Promise.all([
+  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, debts, unlinked, unclear] = await Promise.all([
     listEvents(db, d0, d1).catch((e: Error) => e),
     db.from('transactions').select('amount, date, account_id, categories!inner(kind)').eq('categories.kind', 'expense').gte('date', `${month}-01`).lt('date', nextMonth).order('created_at', { ascending: false }),
     db.from('budgets').select('amount').eq('month', `${month}-01`),
@@ -35,7 +35,8 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
     db.from('categories').select('id, kind, name'),
     db.from('incomes').select('amount, day, starts, ends'),
     db.from('goals').select('id, name, price, deadline'),
-    db.from('debts').select('monthly, day, left, next').gt('left', 0),
+    db.from('debts').select('id, monthly, day, left, next').gt('left', 0),
+    db.from('transactions').select('id, amount, date, categories!inner(kind)').eq('categories.kind', 'expense').is('debt_id', null).eq('not_debt', false).gte('date', today(-60)),
     db.from('transactions').select('id', { count: 'exact', head: true }).eq('reviewed', false),
   ])
   // new bank emails are read after this page is sent, so opening the app never waits on Gmail
@@ -124,6 +125,9 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
             <button className="btn btn-quiet">Sinkron email bank</button>
             {typeof synced === 'string' && <span role="status" className="note">{synced === 'not-connected' ? 'Google belum terhubung.' : synced === '0' ? 'Tidak ada transaksi baru.' : `${synced} transaksi baru masuk.`}</span>}
           </form>
+          {debtMatches(debts.data ?? [], unlinked.data ?? []).length > 0 && (
+            <Link href="/admin/finance/debts" className="mt-2 flex items-center gap-2 text-sm"><span className="badge">{debtMatches(debts.data ?? [], unlinked.data ?? []).length}</span> transaksi mungkin bayar tagihan →</Link>
+          )}
           {(unclear.count ?? 0) > 0 && (
             <Link href="/admin/finance/review" className="mt-2 flex items-center gap-2 text-sm"><span className="badge">{unclear.count}</span> transaksi dari email perlu judul →</Link>
           )}

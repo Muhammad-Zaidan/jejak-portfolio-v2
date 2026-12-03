@@ -3,7 +3,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { updateTag } from 'next/cache'
 import { createEvent, deleteEvent } from '@/lib/gcal'
-import { requireOwner, today } from '@/lib/owner'
+import { requireOwner, today, type Db } from '@/lib/owner'
 import { copyKeys, sections, type SiteData } from '@/lib/site'
 import { createClient } from '@supabase/supabase-js'
 import { sessionDb } from '@/lib/supabase'
@@ -284,15 +284,55 @@ export async function payDebt(f: FormData) {
   const db = await requireOwner()
   const { data: d, error } = await db.from('debts').select('name, day, left, next').eq('id', s(f, 'id')).single()
   check(error)
-  let { data: cat } = await db.from('categories').select('id').eq('kind', 'expense').eq('name', 'Cicilan & paylater').maybeSingle()
-  if (!cat) {
-    const made = await db.from('categories').insert({ name: 'Cicilan & paylater', kind: 'expense' }).select('id').single()
-    check(made.error)
-    cat = made.data
-  }
-  check((await db.from('transactions').insert({ date: day(f, 'date') ?? today(), amount: rupiah(f, 'amount'), account_id: s(f, 'account_id'), category_id: cat!.id, note: `Bayar ${d!.name}`, reviewed: true })).error)
-  check((await db.from('debts').update({ left: Math.max(0, d!.left - 1), next: nextDue(d!.next, d!.day) }).eq('id', s(f, 'id'))).error)
+  const category_id = await installmentCategory(db)
+  check((await db.from('transactions').insert({ date: day(f, 'date') ?? today(), amount: rupiah(f, 'amount'), account_id: s(f, 'account_id'), category_id, note: `Bayar ${d!.name}`, reviewed: true, debt_id: s(f, 'id') })).error)
+  await advanceDebt(db, s(f, 'id'), d!)
   toDebts()
+}
+
+async function installmentCategory(db: Db) {
+  const { data: cat } = await db.from('categories').select('id').eq('kind', 'expense').eq('name', 'Cicilan & paylater').maybeSingle()
+  if (cat) return cat.id as string
+  const made = await db.from('categories').insert({ name: 'Cicilan & paylater', kind: 'expense' }).select('id').single()
+  check(made.error)
+  return made.data!.id as string
+}
+
+/** One installment off: one fewer left, the next due a month on. */
+async function advanceDebt(db: Db, id: string, d: { day: number; left: number; next: string }) {
+  check((await db.from('debts').update({ left: Math.max(0, d.left - 1), next: nextDue(d.next, d.day) }).eq('id', id)).error)
+}
+
+/** Marked paid by hand, with no transaction logged (it was paid some other way or logged elsewhere). */
+export async function markDebtPaid(f: FormData) {
+  const db = await requireOwner()
+  const { data: d, error } = await db.from('debts').select('day, left, next').eq('id', s(f, 'id')).single()
+  check(error)
+  await advanceDebt(db, s(f, 'id'), d!)
+  toDebts()
+}
+
+/** The whole debt settled at once. */
+export async function markDebtDone(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('debts').update({ left: 0 }).eq('id', s(f, 'id'))).error)
+  toDebts()
+}
+
+/** "Is this transaction the bill?" Yes: it becomes the payment and the bill moves on. No: never asked again. */
+export async function answerDebtMatch(f: FormData) {
+  const db = await requireOwner()
+  const tx = s(f, 'tx')
+  if (s(f, 'answer') !== 'yes') {
+    check((await db.from('transactions').update({ not_debt: true }).eq('id', tx)).error)
+  } else {
+    const { data: d, error } = await db.from('debts').select('name, day, left, next').eq('id', s(f, 'debt')).single()
+    check(error)
+    const category_id = await installmentCategory(db)
+    check((await db.from('transactions').update({ debt_id: s(f, 'debt'), category_id, note: `Bayar ${d!.name}`, reviewed: true }).eq('id', tx)).error)
+    await advanceDebt(db, s(f, 'debt'), d!)
+  }
+  redirect(/^\/admin(\/|\?|$)/.test(s(f, 'to')) ? s(f, 'to') : '/admin/finance/debts')
 }
 
 export async function deleteGoal(f: FormData) {

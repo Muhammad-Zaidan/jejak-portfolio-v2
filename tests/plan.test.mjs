@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { averageSpend, beforeNextPay, dueBetween, nextDue, incomeBetween, plan, planFrom } from '../src/lib/plan.ts'
+import { averageSpend, beforeNextPay, debtMatches, dueBetween, nextDue, incomeBetween, plan, planFrom } from '../src/lib/plan.ts'
 
 const stipend = { amount: 3500000, day: 25, starts: '2026-01-01', ends: '2027-02-25' }
 
@@ -77,4 +77,15 @@ test('paying an installment moves its due date a month on, keeping the due day',
   assert.equal(nextDue('2026-12-05', 5), '2027-01-05')
   assert.equal(nextDue('2027-01-31', 31), '2027-02-28')
   assert.equal(nextDue('2027-02-28', 31), '2027-03-31')
+})
+
+test('a transaction of the same amount near a due date is offered as that bill', () => {
+  const debts = [{ id: 'k', monthly: 399110, day: 25, left: 8, next: '2027-01-25' }, { id: 'done', monthly: 50000, day: 1, left: 0, next: '2027-01-01' }]
+  const m = debtMatches(debts, [
+    { id: 'a', amount: '399110.00', date: '2027-01-20' }, // matches
+    { id: 'b', amount: 399110, date: '2026-11-01' }, // too early
+    { id: 'c', amount: 12000, date: '2027-01-20' }, // other amount
+    { id: 'd', amount: 50000, date: '2026-12-30' }, // that debt is paid off
+  ])
+  assert.deepEqual(m.map((x) => `${x.tx.id}:${x.debt.id}`), ['a:k'])
 })

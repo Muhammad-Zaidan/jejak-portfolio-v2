@@ -24,6 +24,19 @@ export function incomeBetween(incomes: Income[], from: string, to: string) {
   return sum
 }
 
+/**
+ * Spending that may be a bill payment: same amount as an open debt's installment, dated from 40 days before its due
+ * date to a week after, not yet linked to a debt and not already answered "no". Each transaction pairs with one debt.
+ */
+export function debtMatches<D extends Debt & { id: string }, T extends { id: string; amount: number | string; date: string }>(debts: D[], txs: T[]) {
+  const out: { debt: D; tx: T }[] = []
+  for (const tx of txs) {
+    const debt = debts.find((d) => d.left > 0 && Number(d.monthly) === Number(tx.amount) && tx.date >= iso(new Date(+date(d.next) - 40 * 864e5)) && tx.date <= iso(new Date(+date(d.next) + 7 * 864e5)))
+    if (debt) out.push({ debt, tx })
+  }
+  return out
+}
+
 /** The due date one month after `due`, on `day` or the month's last day if shorter. */
 export function nextDue(due: string, day: number) {
   const last = endOfMonth(due, 1)
