@@ -3,7 +3,7 @@ import { after } from 'next/server'
 import { syncBankMail } from '@/lib/gmail'
 import { eventDay, eventTime, listEvents, type CalEvent } from '@/lib/gcal'
 import { idr, requireOwner, today, TZ } from '@/lib/owner'
-import { allowances, beforeNextPay, debtMatches, planFrom, planHorizon } from '@/lib/plan'
+import { allowances, beforeNextPay, debtMatches, goalOutlook, planFrom, planHorizon } from '@/lib/plan'
 import { summarize } from '@/lib/money'
 import { addTransaction, quickCapture, syncMailNow } from './actions'
 
@@ -13,7 +13,7 @@ import { addTransaction, quickCapture, syncMailNow } from './actions'
  */
 export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const db = await requireOwner()
-  const { captured, logged, synced } = await searchParams
+  const { captured, logged, synced, jajan: rawJajan } = await searchParams
   const d0 = today()
   const d1 = today(1)
   const month = d0.slice(0, 7)
@@ -52,6 +52,8 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const total = [...balance.values()].reduce((a, b) => a + b, 0)
   const P = planFrom({ tx: allTx.data ?? [], categories: allCategories.data ?? [], accounts: allAccounts.data ?? [], incomes: incomes.data ?? [], goals: goals.data ?? [], debts: debts.data ?? [], horizon: planHorizon(settings.data?.horizon, incomes.data ?? []), today: d0, until: beforeNextPay(incomes.data ?? [], d0) ?? monthEnd })
   const spans = allowances(P, incomes.data ?? [], debts.data ?? [], d0)
+  const jajan = /^\d{1,9}$/.test(String(rawJajan ?? '').replace(/[.\s]/g, '')) ? Number(String(rawJajan).replace(/[.\s]/g, '')) : 25000
+  const outlook = goalOutlook(P, incomes.data ?? [], debts.data ?? [], d0, jajan)
   const owed = (debts.data ?? []).reduce((a, d) => a + Number(d.monthly) * d.left, 0)
   const newDebt = (debtChanges.data ?? []).reduce((a, c) => a + Number(c.amount), 0)
   const answered = new Set((comments.data ?? []).filter((c) => c.by_owner && c.parent_id).map((c) => c.parent_id))
@@ -138,6 +140,24 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
               ))}
             </tbody>
           </table>
+          {outlook.goals.length > 0 && (
+            <div className="dash-goals">
+              <p className={outlook.short > 0 ? 'text-accent' : ''}>{outlook.short > 0 ? `Target kurang ${idr(outlook.short)} sampai ${shortDate(outlook.end)}` : `Semua target tercapai sebelum ${shortDate(outlook.end)}`}</p>
+              <form className="flex items-center gap-2">
+                <label htmlFor="jajan" className="note">kalau jajan per hari</label>
+                <input id="jajan" name="jajan" inputMode="numeric" defaultValue={jajan} key={jajan} className="field w-24!" />
+                <button className="btn btn-quiet">Hitung</button>
+              </form>
+              <ul>
+                {outlook.goals.map((g) => (
+                  <li key={g.id}>
+                    <span>{g.name} <span className="note">{idr(g.price)}</span></span>
+                    <span className={g.date && (!g.deadline || g.date <= g.deadline) ? '' : 'text-accent'}>{g.date ? `${shortDate(g.date)}${g.deadline && g.date > g.deadline ? ', lewat tenggat' : ''}` : 'belum tercapai'}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <dl className="mt-4 grid grid-cols-2 gap-4">
             <div><dt className="note">Keluar hari ini</dt><dd className="text-2xl">{idr(spentToday)}</dd></div>
             <div><dt className="note">Keluar bulan ini</dt><dd className="text-2xl">{idr(spent)}</dd></div>

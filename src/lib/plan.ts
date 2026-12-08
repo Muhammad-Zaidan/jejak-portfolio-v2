@@ -178,6 +178,27 @@ export function allowances(p: ReturnType<typeof plan>, incomes: Income[], debts:
 }
 
 /**
+ * Where the goals land when spending `perDay`: how much the plan's end falls short, and the day each goal can be bought
+ * (earliest deadline first, then cheapest) with every later bill and day of spending still covered. Null: not in the plan.
+ */
+export function goalOutlook(p: ReturnType<typeof plan>, incomes: Income[], debts: Debt[], today: string, perDay: number) {
+  const end = p.horizon && p.horizon >= today ? p.horizon : endOfMonth(today, 12)
+  const days = Array.from({ length: daysBetween(today, end) + 1 }, (_, k) => iso(new Date(+date(today) + k * 864e5)))
+  const cash = days.map((d, k) => p.free + incomeBetween(incomes, today, d) - dueBetween(debts, today, d) - perDay * (k + 1))
+  // what can leave on a day is the least cash seen from that day on
+  const spare = [...cash]
+  for (let k = spare.length - 2; k >= 0; k--) spare[k] = Math.min(spare[k], spare[k + 1])
+  let needed = 0
+  const goals = [...p.goals]
+    .sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.price - b.price)
+    .map((g) => {
+      needed += g.price
+      return { id: g.id, name: g.name, price: g.price, deadline: g.deadline, date: days[spare.findIndex((v) => v >= needed)] ?? null }
+    })
+  return { end, goals, short: Math.max(0, needed - cash.at(-1)!) }
+}
+
+/**
  * The plan from raw finance rows. The allowance is worked out from the balance as it stood this morning (today's
  * spending added back), so `leftToday` is what may still be spent today.
  */

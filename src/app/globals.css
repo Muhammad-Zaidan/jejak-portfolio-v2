@@ -935,6 +935,11 @@ html, body { overflow-x: clip; }
 
 .admin .dash-balance { display: grid; gap: 0.15rem; margin-top: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 
+/* when each goal lands at a chosen daily spending */
+.admin .dash-goals { display: grid; gap: 0.6rem; margin-top: 0.5rem; padding: 0.9rem 0; border-block: 1px solid var(--line); }
+.admin .dash-goals li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; }
+.admin .dash-goals li > :last-child { text-align: right; white-space: nowrap; }
+
 /* allowance per day over three spans */
 .admin .dash-spans { width: 100%; margin-top: 1rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .admin .dash-spans th { font-weight: 400; text-align: left; }
