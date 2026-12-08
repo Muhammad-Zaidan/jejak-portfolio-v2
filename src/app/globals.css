@@ -935,6 +935,15 @@ html, body { overflow-x: clip; }
 
 .admin .dash-balance { display: grid; gap: 0.15rem; margin-top: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 
+/* allowance per day over three spans */
+.admin .dash-spans { width: 100%; margin-top: 1rem; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.admin .dash-spans th { font-weight: 400; text-align: left; }
+.admin .dash-spans thead th { padding-bottom: 0.4rem; font-size: 0.75rem; color: var(--soft); vertical-align: bottom; }
+.admin .dash-spans tbody :is(th, td) { padding: 0.55rem 0; border-top: 1px solid var(--line); vertical-align: top; }
+.admin .dash-spans :is(td, thead th:not(:first-child)) { padding-left: 0.75rem; text-align: right; white-space: nowrap; }
+.admin .dash-spans thead th:not(:first-child) { white-space: normal; }
+.admin .dash-spans .note { display: block; }
+
 .admin .fin-archive > summary { cursor: pointer; list-style: none; padding: 0.8rem 1rem; border-radius: 1.1rem; border: 1px dashed var(--line); color: var(--soft); text-align: center; transition: color 150ms, border-color 150ms; }
 .admin .fin-archive > summary:hover { color: var(--fg); border-color: var(--fg); }
 .admin .fin-archive[open] > summary { border-style: solid; }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { averageSpend, beforeNextPay, debtDues, debtMatches, dueBetween, nextDue, incomeBetween, plan, planFrom } from '../src/lib/plan.ts'
+import { allowances, averageSpend, beforeNextPay, debtDues, debtMatches, dueBetween, nextDue, incomeBetween, plan, planFrom } from '../src/lib/plan.ts'
 
 const stipend = { amount: 3500000, day: 25, starts: '2026-01-01', ends: '2027-02-25' }
 
@@ -107,4 +107,19 @@ test('the plan runs to its end date: open goals aim for it, later goals stay out
   assert.deepEqual(p.goals.map((g) => [g.id, g.deadline]), [['a', '2027-02-25']])
   assert.deepEqual(p.outside.map((g) => g.id), ['b'])
   assert.equal(p.debtsInRange, 1000000) // Jan and Feb only, not the ten after
+})
+
+test('allowances until pay day, after it, and over the whole plan, with and without goals', () => {
+  const today = '2026-12-09', until = '2026-12-24', horizon = '2027-02-25'
+  const debts = [{ monthly: 1000000, day: 1, left: 1, next: '2027-01-01' }]
+  const at = (goals, balance = 160000) => allowances(plan({ today, balance, spend: 0, incomes: [stipend], goals, until, debts, horizon }), [stipend], debts, today)
+  const a = at([])
+  assert.equal(a.now.plain, 10000) // 160rb over 16 days; the January bill waits for the pay
+  assert.deepEqual([a.next.from, a.next.to], ['2026-12-25', '2027-01-24'])
+  assert.equal(a.next.plain, 2500000 / 31)
+  assert.equal(a.all.plain, (160000 + 3 * 3500000 - 1000000) / 79)
+  assert.equal(a.next.goals, a.next.plain) // no goals: both agree
+  const g = at([{ id: 'p', name: 'Printer', price: 99000000, deadline: null }])
+  assert.deepEqual([g.now.goals, g.next.goals, g.all.goals], [0, 0, 0]) // never negative
+  assert.equal(g.next.plain, a.next.plain)
 })

@@ -149,6 +149,34 @@ export function beforeNextPay(incomes: Income[], today: string) {
   return next && iso(new Date(+date(next) - 864e5))
 }
 
+export type Span = { from: string; to: string; plain: number; goals: number }
+
+/**
+ * Spending per day over three spans: until the next pay day, the pay period after it, and the whole plan to `horizon`
+ * (an average: pay that has not arrived yet is counted). Bills due are always taken out; `goals` also takes out the goals.
+ */
+export function allowances(p: ReturnType<typeof plan>, incomes: Income[], debts: Debt[], today: string) {
+  const per = (money: number, from: string, to: string) => Math.max(0, money) / (daysBetween(from, to) + 1)
+  const now: Span = { from: today, to: p.until, plain: per(p.free - p.due, today, p.until), goals: p.perDay }
+
+  let next: Span | null = null
+  const before = beforeNextPay(incomes, today)
+  if (before) {
+    const from = iso(new Date(+date(before) + 864e5))
+    const to = beforeNextPay(incomes, from) ?? iso(new Date(+date(from) + 29 * 864e5)) // last pay: make it last 30 days
+    const short = Math.min(0, p.free - dueBetween(debts, today, before)) // bills the balance could not cover come out of the pay
+    const money = short + incomeBetween(incomes, before, to) - dueBetween(debts, from, to)
+    next = { from, to, plain: per(money, from, to), goals: per(money - (p.setAside * (daysBetween(from, to) + 1)) / MONTH, from, to) }
+  }
+
+  let all: Span | null = null
+  if (p.horizon && p.horizon >= today) {
+    const money = p.free + incomeBetween(incomes, today, p.horizon) - p.debtsInRange
+    all = { from: today, to: p.horizon, plain: per(money, today, p.horizon), goals: per(money - p.goals.reduce((a, g) => a + g.price, 0), today, p.horizon) }
+  }
+  return { now, next, all }
+}
+
 /**
  * The plan from raw finance rows. The allowance is worked out from the balance as it stood this morning (today's
  * spending added back), so `leftToday` is what may still be spent today.

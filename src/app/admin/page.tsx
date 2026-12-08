@@ -3,7 +3,7 @@ import { after } from 'next/server'
 import { syncBankMail } from '@/lib/gmail'
 import { eventDay, eventTime, listEvents, type CalEvent } from '@/lib/gcal'
 import { idr, requireOwner, today, TZ } from '@/lib/owner'
-import { beforeNextPay, debtMatches, planFrom, planHorizon } from '@/lib/plan'
+import { allowances, beforeNextPay, debtMatches, planFrom, planHorizon } from '@/lib/plan'
 import { summarize } from '@/lib/money'
 import { addTransaction, quickCapture, syncMailNow } from './actions'
 
@@ -19,7 +19,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const month = d0.slice(0, 7)
   const nextMonth = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 1)).toISOString().slice(0, 10)
 
-  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, debts, settings, unlinked, unclear] = await Promise.all([
+  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, debts, settings, debtChanges, unlinked, unclear] = await Promise.all([
     listEvents(db, d0, d1).catch((e: Error) => e),
     db.from('transactions').select('amount, date, account_id, categories!inner(kind)').eq('categories.kind', 'expense').gte('date', `${month}-01`).lt('date', nextMonth).order('created_at', { ascending: false }),
     db.from('budgets').select('amount').eq('month', `${month}-01`),
@@ -37,6 +37,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
     db.from('goals').select('id, name, price, deadline'),
     db.from('debts').select('id, monthly, day, left, next').gt('left', 0),
     db.from('finance_settings').select('horizon').maybeSingle(),
+    db.from('debt_changes').select('amount').gt('amount', 0).gte('date', `${month}-01`).lt('date', nextMonth),
     db.from('transactions').select('id, amount, date, categories!inner(kind)').eq('categories.kind', 'expense').is('debt_id', null).eq('not_debt', false).gte('date', today(-60)),
     db.from('transactions').select('id', { count: 'exact', head: true }).eq('reviewed', false),
   ])
@@ -50,6 +51,9 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const { balance } = summarize(allTx.data ?? [], allCategories.data ?? [], allAccounts.data ?? [], month)
   const total = [...balance.values()].reduce((a, b) => a + b, 0)
   const P = planFrom({ tx: allTx.data ?? [], categories: allCategories.data ?? [], accounts: allAccounts.data ?? [], incomes: incomes.data ?? [], goals: goals.data ?? [], debts: debts.data ?? [], horizon: planHorizon(settings.data?.horizon, incomes.data ?? []), today: d0, until: beforeNextPay(incomes.data ?? [], d0) ?? monthEnd })
+  const spans = allowances(P, incomes.data ?? [], debts.data ?? [], d0)
+  const owed = (debts.data ?? []).reduce((a, d) => a + Number(d.monthly) * d.left, 0)
+  const newDebt = (debtChanges.data ?? []).reduce((a, c) => a + Number(c.amount), 0)
   const answered = new Set((comments.data ?? []).filter((c) => c.by_owner && c.parent_id).map((c) => c.parent_id))
   const waiting = (comments.data ?? []).filter((c) => !c.by_owner && !answered.has(c.id))
   // the quick expense form starts on the account used last
@@ -121,6 +125,25 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
           </div>
           <p className="note mt-3">Sisa jatah jajan hari ini</p>
           <p className={`text-4xl tabular-nums ${P.leftToday < 0 ? 'text-accent' : ''}`}>{idr(P.leftToday)}</p>
+          <p className="note">dari {idr(P.perDay)}/hari sampai {P.until === monthEnd ? 'akhir bulan' : 'gajian berikutnya'}, setelah menyisihkan untuk target</p>
+          <table className="dash-spans">
+            <thead><tr><th scope="col">Jatah jajan per hari</th><th scope="col">Tanpa target</th><th scope="col">Dengan target</th></tr></thead>
+            <tbody>
+              {([['Sampai gajian', spans.now], ['Setelah gajian', spans.next], ['Rata-rata sampai akhir rencana', spans.all]] as const).map(([label, x]) => x && (
+                <tr key={label}>
+                  <th scope="row">{label}<span className="note">{shortDate(x.from)} – {shortDate(x.to)}</span></th>
+                  <td>{idr(x.plain)}</td>
+                  <td className={x.goals > 0 ? '' : 'text-accent'}>{idr(x.goals)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <dl className="mt-4 grid grid-cols-2 gap-4">
+            <div><dt className="note">Keluar hari ini</dt><dd className="text-2xl">{idr(spentToday)}</dd></div>
+            <div><dt className="note">Keluar bulan ini</dt><dd className="text-2xl">{idr(spent)}</dd></div>
+            <div><dt className="note">Utang bertambah bulan ini</dt><dd className={`text-2xl ${newDebt > 0 ? 'text-accent' : ''}`}>{idr(newDebt)}</dd></div>
+            <div><dt className="note">Total utang</dt><dd className="text-2xl"><Link href="/admin/finance/debts">{idr(owed)}</Link></dd></div>
+          </dl>
           <form action={syncMailNow} className="mt-3 flex flex-wrap items-center gap-3">
             <input type="hidden" name="to" value="/admin" />
             <button className="btn btn-quiet">Sinkron email bank</button>
@@ -132,11 +155,6 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
           {(unclear.count ?? 0) > 0 && (
             <Link href="/admin/finance/review" className="mt-2 flex items-center gap-2 text-sm"><span className="badge">{unclear.count}</span> transaksi dari email perlu judul →</Link>
           )}
-          <p className="note">dari {idr(P.perDay)}/hari sampai {P.until === monthEnd ? 'akhir bulan' : 'gajian berikutnya'}, target tetap aman</p>
-          <dl className="mt-4 grid grid-cols-2 gap-4">
-            <div><dt className="note">Hari ini</dt><dd className="text-2xl">{idr(spentToday)}</dd></div>
-            <div><dt className="note">Bulan ini</dt><dd className="text-2xl">{idr(spent)}</dd></div>
-          </dl>
           {budget > 0 && (
             <div className="mt-4">
               <p className="note">Sisa anggaran <span className={spent > budget ? 'text-accent' : 'text-[var(--fg)]'}>{idr(budget - spent)}</span></p>
@@ -175,6 +193,8 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
     </div>
   )
 }
+
+const shortDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
 
 function CardHead({ title, href, count }: { title: string; href: string; count?: number }) {
   return (
