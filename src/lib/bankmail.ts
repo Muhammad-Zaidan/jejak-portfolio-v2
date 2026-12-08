@@ -33,7 +33,7 @@ const MERCHANT_LABELS = [/nama\s*merchant/i, /merchant\s*name/i, /nama\s*toko/i,
 const WHAT_LABELS = [/jenis\s*transaksi/i, /tipe\s*transaksi/i, /transfer\s*type/i, /transaction\s*type/i]
 // a completed transaction says so in the subject; announcements, promos and order updates do not
 const DONE = /berhasil|sukses|successful|transaksi|transaction|pembayaran|payment|transfer|top ?-?up|dana masuk|uang masuk|menerima|received|tarik tunai|debit|kredit|journal/i
-const NOT_DONE = /\bOTP\b|kode verifikasi|promo|cashback|e-?statement|rekening koran|gagal|failed|ditolak|informasi|pemberitahuan|pemeliharaan|riplay|syarat|ketentuan|permintaan|pengembalian|pesanan/i
+const NOT_DONE = /\bOTP\b|kode verifikasi|promo|cashback|e-?statement|rekening koran|gagal|failed|ditolak|dibatalkan|(tidak|belum|not) (berhasil|sukses|successful)|unsuccessful|informasi|pemberitahuan|pemeliharaan|riplay|syarat|ketentuan|permintaan|pengembalian|pesanan/i
 const numberish = (v: string) => /^(pan\s*)?[\d\s*x.-]+$/i.test(v)
 
 /** The value after a label: on the same line after ":" (or a tab), or on the next non-empty line. */

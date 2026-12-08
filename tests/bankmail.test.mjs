@@ -37,6 +37,7 @@ test('money coming in is income', () => {
 test('promos, OTPs and unknown senders are ignored', () => {
   assert.equal(parseBankMail({ from: 'promo@bca.co.id', subject: 'Promo akhir tahun! Cashback s.d Rp 100.000', text: 'Rp 100.000' }), null)
   assert.equal(parseBankMail({ from: 'noreply@bca.co.id', subject: 'Kode OTP anda', text: 'Rp 0' }), null)
+  assert.equal(parseBankMail({ from: 'noreply.livin@bankmandiri.co.id', subject: 'Pembayaran Tidak Berhasil', text: 'Penerima Kopi Jago Total Rp 12.000' }), null)
   assert.equal(parseBankMail({ from: 'toko@example.com', subject: 'Pembayaran berhasil', text: 'Total Rp 10.000' }), null)
 })
 
