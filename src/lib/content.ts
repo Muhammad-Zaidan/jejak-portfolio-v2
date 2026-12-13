@@ -3,6 +3,8 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { configured, publicDb } from './supabase'
 import { dict, site, type Locale } from './i18n'
 import { mergeSite, type SiteData } from './site'
+import { tagSlug } from './tags'
+export { tagSlug }
 
 export type Entry = {
   id: string
@@ -10,7 +12,7 @@ export type Entry = {
   visibility: 'draft' | 'private' | 'unlisted' | 'public'
   idea_stage: string | null
   slug: string | null
-  category: Category | null
+  category: string | null
   tags: string[]
   title_id: string
   title_en: string
@@ -25,8 +27,21 @@ export type Entry = {
   featured: boolean
 }
 
-export const categories = ['project', 'work', 'learn', 'thought'] as const
-export type Category = (typeof categories)[number]
+/** A writing category; the owner edits them in the back office. 'project' always exists. */
+export type Cat = { slug: string; name_id: string; name_en: string; sort: number }
+const defaultCats: Cat[] = [
+  { slug: 'project', name_id: 'Proyek', name_en: 'Project', sort: 0 },
+  { slug: 'work', name_id: 'Yang saya kerjakan', name_en: 'What I build', sort: 1 },
+  { slug: 'learn', name_id: 'Yang saya pelajari', name_en: 'What I learn', sort: 2 },
+  { slug: 'thought', name_id: 'Pemikiran', name_en: 'Thoughts', sort: 3 },
+]
+export const catName = (cats: Cat[], slug: string | null, lang: Locale) => {
+  const c = cats.find((x) => x.slug === slug)
+  return c ? (lang === 'en' && c.name_en) || c.name_id : ''
+}
+
+/** The tags a visitor sees: 'contoh' only marks sample content. */
+export const shownTags = (e: Pick<Entry, 'tags'>) => e.tags.filter((x) => x !== 'contoh')
 
 type Field = 'title' | 'excerpt' | 'body'
 // The requested language, falling back to the other one.
@@ -82,6 +97,28 @@ export async function listProjects(): Promise<Entry[]> {
   const entries = await listPublicEntries()
   const projects = entries.filter((e) => e.category === 'project')
   return [...projects.filter((e) => e.featured), ...projects.filter((e) => !e.featured)]
+}
+
+export async function listCategories(): Promise<Cat[]> {
+  'use cache'
+  cacheLife('hours')
+  cacheTag('content')
+  if (!configured) return defaultCats
+  return unwrap(await publicDb().from('entry_categories').select('*').order('sort').order('name_id'))
+}
+
+/** Every public tag with how many posts carry it, most used first. */
+export async function listTags(): Promise<{ tag: string; slug: string; count: number }[]> {
+  const byslug = new Map<string, { tag: string; slug: string; count: number }>()
+  for (const e of await listPublicEntries())
+    for (const tag of shownTags(e)) {
+      const slug = tagSlug(tag)
+      if (!slug) continue
+      const t = byslug.get(slug) ?? { tag, slug, count: 0 }
+      t.count++
+      byslug.set(slug, t)
+    }
+  return [...byslug.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
 }
 
 async function getSiteData(): Promise<SiteData> {

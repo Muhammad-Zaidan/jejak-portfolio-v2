@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { summarize } from '@/lib/money'
 import { beforeNextPay, planFrom, planHorizon } from '@/lib/plan'
 import { idr, requireOwner, today } from '@/lib/owner'
-import { addAccount, addCategory, addGoal, addIncome, addTransaction, deleteGoal, updateGoal, setHorizon, deleteIncome, deleteTransaction, reviewTx, setBudget } from '../actions'
+import { addGoal, addIncome, addTransaction, deleteGoal, updateGoal, setHorizon, deleteIncome, deleteTransaction, reviewTx, setBudget, updateIncome, updateTransaction } from '../actions'
 
 const shift = (m: string, by: number) => {
   const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + by, 1))
@@ -87,10 +87,27 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
                   return (
                     <li key={t.id} className="fin-row">
                       {t.reviewed ? (
-                        <span className="fin-row-main">
-                          <span className="fin-row-title">{t.note || name.get(t.category_id)}</span>
-                          <span className="note">{name.get(t.category_id)} · {name.get(t.account_id)}</span>
-                        </span>
+                        // tap to change anything about it
+                        <details className="fin-row-main fin-edit">
+                          <summary>
+                            <span className="fin-row-title">{t.note || name.get(t.category_id)}</span>
+                            <span className="note">{name.get(t.category_id)} · {name.get(t.account_id)}</span>
+                          </summary>
+                          <form action={updateTransaction} className="fin-edit-form">
+                            <input type="hidden" name="id" value={t.id} /><input type="hidden" name="m" value={m} />
+                            <input name="note" defaultValue={t.note} placeholder="Judul" className="field" aria-label="Judul" />
+                            <input name="amount" defaultValue={Number(t.amount)} inputMode="numeric" className="field" aria-label="Jumlah" required />
+                            <select name="category_id" defaultValue={t.category_id} className="field" aria-label="Kategori">
+                              <optgroup label="Keluar">{C.filter((c) => c.kind === 'expense').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
+                              <optgroup label="Masuk">{C.filter((c) => c.kind === 'income').map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>
+                            </select>
+                            <select name="account_id" defaultValue={t.account_id} className="field" aria-label="Rekening">
+                              {A.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                            </select>
+                            <input type="date" name="date" defaultValue={t.date} className="field" aria-label="Tanggal" required />
+                            <button className="btn">Simpan</button>
+                          </form>
+                        </details>
                       ) : (
                         // tap an unnamed transaction to name and file it right here
                         <details className="fin-row-main fin-edit">
@@ -172,7 +189,7 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
           </div>
         </form>
       ) : (
-        <p className="bg-surface p-4">Mulai dengan menambah minimal satu rekening dan satu kategori di bagian Pengaturan di bawah.</p>
+        <p className="bg-surface p-4">Mulai dengan menambah minimal satu rekening dan satu kategori di <Link href="/admin/finance/settings" className="link">Dompet & kategori</Link>.</p>
       )}
 
       {/* this month at a glance, and the daily allowance */}
@@ -318,12 +335,22 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
             <summary>Atur pendapatan rutin ({incomes.data!.length})</summary>
             <ul className="mt-2">
               {incomes.data!.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-3 py-2">
-                  <span>{i.name || 'Pendapatan'} <span className="note">tgl {i.day}{i.ends ? ` s.d. ${longDate(i.ends)}` : ''}</span></span>
-                  <span className="flex items-center gap-3">
-                    <span className="tabular-nums">{idr(Number(i.amount))}</span>
-                    <form action={deleteIncome}><input type="hidden" name="id" value={i.id} /><input type="hidden" name="m" value={m} /><button className="note lift">hapus</button></form>
-                  </span>
+                <li key={i.id} className="py-2">
+                  <details className="fin-edit">
+                    <summary className="flex! items-center justify-between gap-3">
+                      <span>{i.name || 'Pendapatan'} <span className="note">tgl {i.day}{i.ends ? ` s.d. ${longDate(i.ends)}` : ''}</span></span>
+                      <span className="tabular-nums">{idr(Number(i.amount))}</span>
+                    </summary>
+                    <form action={updateIncome} className="fin-edit-form grid-cols-[1fr_1fr_4.5rem]">
+                      <input type="hidden" name="id" value={i.id} /><input type="hidden" name="m" value={m} />
+                      <label className="grid gap-1"><span className="note">Nama</span><input name="name" defaultValue={i.name} className="field" /></label>
+                      <label className="grid gap-1"><span className="note">Jumlah</span><input name="amount" defaultValue={Number(i.amount)} inputMode="numeric" className="field" required /></label>
+                      <label className="grid gap-1"><span className="note">Tgl</span><input name="day" type="number" min={1} max={31} defaultValue={i.day} className="field" /></label>
+                      <label className="grid gap-1"><span className="note">Mulai</span><input type="date" name="starts" defaultValue={i.starts} className="field" /></label>
+                      <label className="grid gap-1"><span className="note">Berakhir</span><input type="date" name="ends" defaultValue={i.ends ?? ''} className="field" /></label>
+                      <span className="flex items-end gap-3"><button className="btn btn-quiet">Simpan</button><button formAction={deleteIncome} formNoValidate className="note lift">hapus</button></span>
+                    </form>
+                  </details>
                 </li>
               ))}
             </ul>
@@ -366,31 +393,7 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
         </ul>
       </details>
 
-      <details className="fin-fold" id="pengaturan">
-        <summary>Pengaturan rekening & kategori</summary>
-        <div className="mt-4 grid gap-10 md:grid-cols-2">
-          <div>
-            <h3 className="font-semibold">Rekening</h3>
-            <form action={addAccount} className="mt-3 flex flex-wrap gap-2">
-              <input type="hidden" name="m" value={m} />
-              <input name="name" placeholder="Nama rekening" className="field flex-1" required />
-              <select name="kind" className="field w-auto!"><option value="bank">Bank</option><option value="ewallet">E-wallet</option><option value="cash">Tunai</option></select>
-              <input name="opening_balance" inputMode="numeric" placeholder="Saldo awal" className="field w-32!" />
-              <button className="btn btn-quiet">Tambah</button>
-            </form>
-          </div>
-          <div>
-            <h3 className="font-semibold">Kategori</h3>
-            <p className="note mt-2">{C.map((c) => `${c.kind === 'income' ? '+' : '−'} ${c.name}`).join(' · ') || 'Belum ada.'}</p>
-            <form action={addCategory} className="mt-3 flex flex-wrap gap-2">
-              <input type="hidden" name="m" value={m} />
-              <input name="name" placeholder="Nama kategori" className="field flex-1" required />
-              <select name="kind" className="field w-auto!"><option value="expense">Pengeluaran</option><option value="income">Pemasukan</option></select>
-              <button className="btn btn-quiet">Tambah</button>
-            </form>
-          </div>
-        </div>
-      </details>
+      <p id="pengaturan"><Link href="/admin/finance/settings" className="btn btn-quiet">Atur dompet & kategori →</Link></p>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { sessionDb } from '@/lib/supabase'
 import { recordSignIn } from '@/lib/device'
 import { syncBankMail } from '@/lib/gmail'
 import { nextDue } from '@/lib/plan'
+import { tagSlug } from '@/lib/tags'
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
 const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean)
@@ -81,13 +82,17 @@ export async function saveEntry(f: FormData) {
   const id = s(f, 'id')
   const visibility = s(f, 'visibility')
   const shared = visibility === 'public' || visibility === 'unlisted'
+  // a tag typed again in other letters (esp32, ESP-32) joins the one already in use (ESP32)
+  const known = new Map<string, string>()
+  for (const r of (await db.from('entries').select('tags')).data ?? []) for (const t of r.tags as string[]) if (!known.has(tagSlug(t))) known.set(tagSlug(t), t)
+  const tags = [...new Map(list(s(f, 'tags')).filter((t) => tagSlug(t)).map((t) => [tagSlug(t), known.get(tagSlug(t)) ?? t.slice(0, 40)])).values()]
   const row = {
     type: s(f, 'type'),
     visibility,
     idea_stage: s(f, 'idea_stage') || null,
     slug: slugify(s(f, 'slug')) || (shared ? slugify(s(f, 'title_id') || s(f, 'title_en')) || null : null),
     category: s(f, 'category') || null,
-    tags: list(s(f, 'tags')),
+    tags,
     title_id: s(f, 'title_id'),
     title_en: s(f, 'title_en'),
     excerpt_id: s(f, 'excerpt_id'),
@@ -111,6 +116,29 @@ export async function deleteEntry(f: FormData) {
   check((await db.from('entries').delete().eq('id', s(f, 'id'))).error)
   updateTag('content')
   redirect('/admin/entries')
+}
+
+const toCats = () => redirect('/admin/entries/categories')
+
+/** Add or edit a writing category. 'project' keeps its address: the Projects page is built on it. */
+export async function saveEntryCategory(f: FormData) {
+  const db = await requireOwner()
+  const old = s(f, 'old')
+  const slug = old === 'project' ? 'project' : slugify(s(f, 'slug') || s(f, 'name_id')).slice(0, 40)
+  if (!slug || !s(f, 'name_id')) throw new Error('Nama kategori wajib diisi.')
+  const row = { slug, name_id: s(f, 'name_id').slice(0, 60), name_en: s(f, 'name_en').slice(0, 60), sort: Number(s(f, 'sort')) || 0 }
+  check((old ? await db.from('entry_categories').update(row).eq('slug', old) : await db.from('entry_categories').insert(row)).error)
+  updateTag('content')
+  toCats()
+}
+
+export async function deleteEntryCategory(f: FormData) {
+  const db = await requireOwner()
+  const slug = s(f, 'old')
+  if (slug === 'project') throw new Error('Kategori Proyek tidak bisa dihapus.')
+  check((await db.from('entry_categories').delete().eq('slug', slug)).error) // its posts become uncategorised
+  updateTag('content')
+  toCats()
 }
 
 /** One box on the dashboard: first line becomes the title, the rest the body. */
@@ -205,6 +233,55 @@ export async function addCategory(f: FormData) {
   back(f)
 }
 
+export async function updateTransaction(f: FormData) {
+  const db = await requireOwner()
+  check(
+    (
+      await db.from('transactions').update({
+        note: s(f, 'note').slice(0, 300), amount: rupiah(f, 'amount'), date: day(f, 'date') ?? today(),
+        account_id: s(f, 'account_id'), category_id: s(f, 'category_id'), reviewed: true,
+      }).eq('id', s(f, 'id'))
+    ).error,
+  )
+  back(f)
+}
+
+const toWallets = () => redirect('/admin/finance/settings')
+
+export async function updateAccount(f: FormData) {
+  const db = await requireOwner()
+  const kind = ['cash', 'bank', 'ewallet'].includes(s(f, 'kind')) ? s(f, 'kind') : 'bank'
+  const opening_balance = Number(s(f, 'opening_balance').replace(/[^\d-]/g, '')) || 0
+  check((await db.from('accounts').update({ name: s(f, 'name'), kind, opening_balance }).eq('id', s(f, 'id'))).error)
+  toWallets()
+}
+
+/** Remove an account or category; its transactions move to `to` first, so no history is lost. */
+export async function deleteAccount(f: FormData) {
+  const db = await requireOwner()
+  const id = s(f, 'id'), to = s(f, 'to')
+  if (to && to !== id) check((await db.from('transactions').update({ account_id: to }).eq('account_id', id)).error)
+  check((await db.from('accounts').delete().eq('id', id)).error) // still has transactions and no `to`: the FK refuses
+  toWallets()
+}
+
+export async function updateCategory(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('categories').update({ name: s(f, 'name') }).eq('id', s(f, 'id'))).error)
+  toWallets()
+}
+
+export async function deleteCategory(f: FormData) {
+  const db = await requireOwner()
+  const id = s(f, 'id'), to = s(f, 'to')
+  if (to && to !== id) {
+    check((await db.from('transactions').update({ category_id: to }).eq('category_id', id)).error)
+    check((await db.from('tx_rules').update({ category_id: to }).eq('category_id', id)).error)
+  }
+  check((await db.from('categories').delete().eq('id', id)).error)
+  toWallets()
+}
+
 export async function setBudget(f: FormData) {
   const db = await requireOwner()
   const amount = Number(s(f, 'amount').replace(/[^\d.]/g, '')) || 0
@@ -225,6 +302,13 @@ export async function addIncome(f: FormData) {
   const db = await requireOwner()
   const d = Math.min(31, Math.max(1, Number(s(f, 'day')) || 25))
   check((await db.from('incomes').insert({ name: s(f, 'name'), amount: rupiah(f, 'amount'), day: d, starts: day(f, 'starts') ?? today(), ends: day(f, 'ends') })).error)
+  back(f)
+}
+
+export async function updateIncome(f: FormData) {
+  const db = await requireOwner()
+  const d = Math.min(31, Math.max(1, Number(s(f, 'day')) || 25))
+  check((await db.from('incomes').update({ name: s(f, 'name'), amount: rupiah(f, 'amount'), day: d, starts: day(f, 'starts') ?? today(), ends: day(f, 'ends') }).eq('id', s(f, 'id'))).error)
   back(f)
 }
 

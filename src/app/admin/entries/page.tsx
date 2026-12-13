@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { requireOwner } from '@/lib/owner'
 
-const categoryLabel = { project: 'Proyek', work: 'Dikerjakan', learn: 'Dipelajari', thought: 'Pemikiran' }
 const typeLabel = { note: 'Catatan', idea: 'Ide', journal: 'Jurnal', article: 'Artikel' }
 const statusLabel = { draft: 'Draft', private: 'Privat', unlisted: 'Unlisted', public: 'Publik' }
 
@@ -25,8 +24,9 @@ export default async function Entries({ searchParams }: PageProps<'/admin/entrie
   if (visibility) query = query.eq('visibility', visibility)
   if (category) query = query.eq('category', category)
   if (q) query = query.or(`title_id.ilike.%${q.replace(/[%,()]/g, '')}%,title_en.ilike.%${q.replace(/[%,()]/g, '')}%`)
-  const { data, error } = await query
+  const [{ data, error }, cats] = await Promise.all([query, db.from('entry_categories').select('slug, name_id').order('sort')])
   if (error) throw new Error(error.message)
+  const categoryLabel: Record<string, string> = Object.fromEntries((cats.data ?? []).map((c) => [c.slug, c.name_id]))
 
   const base = notes ? '/admin/entries?kind=notes' : '/admin/entries'
   const tabs: [string, string][] = notes
@@ -40,7 +40,10 @@ export default async function Entries({ searchParams }: PageProps<'/admin/entrie
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1>{title}</h1>
-        <Link href={newHref} className="btn">+ {notes ? 'Catatan baru' : 'Tulisan baru'}</Link>
+        <span className="flex flex-wrap items-center gap-3">
+          {!notes && <Link href="/admin/entries/categories" className="note lift">Atur kategori</Link>}
+          <Link href={newHref} className="btn">+ {notes ? 'Catatan baru' : 'Tulisan baru'}</Link>
+        </span>
       </div>
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {tabs.map(([v, label]) => (
@@ -62,7 +65,7 @@ export default async function Entries({ searchParams }: PageProps<'/admin/entrie
                 {e.featured && <span className="ml-2 text-accent" title="Selected">★</span>}
               </span>
               <span className="note hidden sm:block">
-                {notes ? `${typeLabel[e.type as keyof typeof typeLabel]}${e.idea_stage ? ` · ${e.idea_stage}` : ''}` : e.category ? categoryLabel[e.category as keyof typeof categoryLabel] : '—'}
+                {notes ? `${typeLabel[e.type as keyof typeof typeLabel]}${e.idea_stage ? ` · ${e.idea_stage}` : ''}` : e.category ? categoryLabel[e.category] : '—'}
               </span>
               <span className={`note ${e.visibility === 'public' ? 'text-[var(--orange)]' : ''}`}>{statusLabel[e.visibility as keyof typeof statusLabel]}</span>
               <span className="note hidden sm:block">{new Date(e.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</span>

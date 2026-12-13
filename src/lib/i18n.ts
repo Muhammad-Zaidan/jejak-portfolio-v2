@@ -2,6 +2,12 @@ export const locales = ['id', 'en'] as const
 export type Locale = (typeof locales)[number]
 export const hasLocale = (l: string): l is Locale => (locales as readonly string[]).includes(l)
 
+/** Canonical address of a page and its twin in the other language, for search engines. */
+export const pageAlternates = (lang: string, path = '') => ({
+  canonical: `/${lang}${path}`,
+  languages: { id: `/id${path}`, en: `/en${path}`, 'x-default': `/id${path}` },
+})
+
 export const site = {
   name: process.env.NEXT_PUBLIC_SITE_NAME ?? 'Muhammad Zaidan',
   url: process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000',
@@ -30,7 +36,6 @@ const id = {
   projectsIntro: 'Semua yang pernah saya bangun, dari kode sampai solder.',
   writingIntro: 'Yang saya kerjakan, yang saya pelajari, dan yang saya pikirkan.',
   all: 'Semua',
-  categories: { project: 'Proyek', work: 'Yang saya kerjakan', learn: 'Yang saya pelajari', thought: 'Pemikiran' },
   empty: 'Belum ada isi di sini.',
   onlyIn: 'Tulisan ini hanya tersedia dalam bahasa',
   langName: { id: 'Indonesia', en: 'Inggris' },
@@ -116,7 +121,6 @@ const en: typeof id = {
   projectsIntro: 'Everything I have built, from code to solder.',
   writingIntro: 'What I build, what I learn, and what I think.',
   all: 'All',
-  categories: { project: 'Project', work: 'What I build', learn: 'What I learn', thought: 'Thoughts' },
   empty: 'Nothing here yet.',
   onlyIn: 'This piece is only available in',
   langName: { id: 'Indonesian', en: 'English' },

@@ -2,11 +2,11 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PageHead, socials, wrap } from '@/components/site'
 import { getSite } from '@/lib/content'
-import { dict, hasLocale, type Locale } from '@/lib/i18n'
+import { dict, hasLocale, type Locale, pageAlternates } from '@/lib/i18n'
 
 export async function generateMetadata({ params }: PageProps<'/[lang]/about'>): Promise<Metadata> {
   const { lang } = await params
-  return { title: dict[hasLocale(lang) ? lang : 'id'].nav.about }
+  return { title: dict[hasLocale(lang) ? lang : 'id'].nav.about, alternates: pageAlternates(lang, '/about') }
 }
 
 export default async function About({ params }: PageProps<'/[lang]/about'>) {

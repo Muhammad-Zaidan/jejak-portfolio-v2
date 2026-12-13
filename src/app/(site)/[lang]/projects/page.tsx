@@ -3,12 +3,12 @@ import Link from 'next/link'
 import { ViewTransition } from 'react'
 import { Cover } from '@/components/cover'
 import { PageHead, PostCard, wrap } from '@/components/site'
-import { listProjects, tr } from '@/lib/content'
-import { dict, hasLocale, type Locale } from '@/lib/i18n'
+import { catName, listCategories, listProjects, tr } from '@/lib/content'
+import { dict, hasLocale, type Locale, pageAlternates } from '@/lib/i18n'
 
 export async function generateMetadata({ params }: PageProps<'/[lang]/projects'>): Promise<Metadata> {
   const { lang } = await params
-  return { title: dict[hasLocale(lang) ? lang : 'id'].nav.projects }
+  return { title: dict[hasLocale(lang) ? lang : 'id'].nav.projects, description: dict[hasLocale(lang) ? lang : 'id'].projectsIntro, alternates: pageAlternates(lang, '/projects') }
 }
 
 /** Projects are writing in the 'project' category: the selected ones large, the rest as cards. */
@@ -16,7 +16,8 @@ export default async function Projects({ params }: PageProps<'/[lang]/projects'>
   const { lang: raw } = await params
   const lang: Locale = hasLocale(raw) ? raw : 'id'
   const t = dict[lang]
-  const projects = await listProjects()
+  const [projects, cats] = await Promise.all([listProjects(), listCategories()])
+  const cat = catName(cats, 'project', lang)
   const selected = projects.filter((p) => p.featured)
   const rest = projects.filter((p) => !p.featured)
   return (
@@ -32,7 +33,7 @@ export default async function Projects({ params }: PageProps<'/[lang]/projects'>
                 <li key={p.id} className="feature">
                   <ViewTransition name={`cover-${p.slug}`} share="morph" default="none">
                     <Link href={`/${lang}/writing/${p.slug}`} className="feature-art" tabIndex={-1} aria-hidden>
-                      <Cover e={p} label={t.categories.project} />
+                      <Cover e={p} label={cat} />
                     </Link>
                   </ViewTransition>
                   <div>
@@ -61,7 +62,7 @@ export default async function Projects({ params }: PageProps<'/[lang]/projects'>
             <h2 className="mt-24 mb-6 text-sm text-[var(--soft)]">{t.allProjects}</h2>
             <ul className="post-grid">
               {rest.map((p, i) => (
-                <PostCard key={p.id} e={p} lang={lang} n={selected.length + i + 1} />
+                <PostCard key={p.id} e={p} lang={lang} cat={cat} n={selected.length + i + 1} />
               ))}
             </ul>
           </>

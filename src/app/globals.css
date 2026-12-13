@@ -292,10 +292,6 @@ body:has(.home) > .site-header { position: absolute; inset-inline: 0; top: 0; }
 .v2 .cat-tab:hover { border-color: var(--fg); background: transparent; }
 .v2 .cat-tab:has(input:checked) { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .v2 .cat-tab .count { margin-left: 0.4rem; color: var(--orange); font-size: 0.8em; }
-.writing:has(input[value="project"]:checked) .post:not([data-cat="project"]),
-.writing:has(input[value="work"]:checked) .post:not([data-cat="work"]),
-.writing:has(input[value="learn"]:checked) .post:not([data-cat="learn"]),
-.writing:has(input[value="thought"]:checked) .post:not([data-cat="thought"]) { display: none; }
 /* The newest post is shown large under "All"; picking a category swaps it for the plain grid. */
 .writing:has(input[value="all"]:checked) .post.is-lead,
 .writing:has(input:not([value="all"]):checked) .lead { display: none; }
@@ -974,3 +970,65 @@ html, body { overflow-x: clip; }
 /* the theme switch keeps its round size inside the phone sheet, where other buttons stretch full width */
 .tabbar-more .sheet .theme-toggle { width: 2.4rem; height: 2.4rem; padding: 0; flex: none; display: inline-grid; place-items: center; }
 .tabbar-more .sheet .theme-toggle svg { width: 1.15rem; height: 1.15rem; }
+
+/* ── Instant feel in the back office ─────────────────────────────────── */
+/* a removed item folds away at once; the server's new page follows */
+.admin .is-leaving { opacity: 0; transform: translateX(-0.5rem); pointer-events: none; transition: opacity 160ms, transform 160ms; }
+.admin .is-leaving { animation: leave 0s 170ms forwards; }
+@keyframes leave { to { display: none; height: 0; margin: 0; padding: 0; } }
+.admin .is-busy { opacity: 0.6; cursor: progress; }
+.admin .btn.is-busy::after { content: ''; display: inline-block; width: 0.8em; height: 0.8em; margin-left: 0.5em; vertical-align: -0.1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 700ms linear infinite; }
+@keyframes spin { to { rotate: 1turn; } }
+html.is-saving body.admin::before {
+  content: ''; position: fixed; inset: 0 0 auto; height: 2px; z-index: 100; background: var(--orange);
+  transform-origin: left; animation: saving 1.6s ease-out infinite;
+}
+@keyframes saving { 0% { transform: scaleX(0); } 60% { transform: scaleX(0.75); } 100% { transform: scaleX(0.95); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  .admin .is-leaving { transition: none; }
+  html.is-saving body.admin::before { animation: none; transform: scaleX(0.6); }
+}
+
+/* ── Tags ────────────────────────────────────────────────────────────── */
+.tag-chip { display: inline-flex; align-items: center; gap: 0.35rem; border: 1px solid var(--line); border-radius: 999px; padding: 0.25rem 0.75rem; font-size: 0.875rem; transition: border-color 150ms, color 150ms, background 150ms; }
+.tag-chip:hover { border-color: var(--fg); }
+a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
+.admin .tag-chip { font-size: 0.85rem; padding: 0.2rem 0.65rem; color: var(--soft); }
+.admin .tag-chip.is-on { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+.admin .tag-chip.is-hint { border-style: dashed; border-color: var(--orange); color: var(--orange); }
+.admin .tag-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-height: 2.75rem; padding: 0.4rem 0.5rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--bg); }
+.admin .tag-box:focus-within { border-color: var(--orange); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orange) 22%, transparent); }
+.admin .tag-input { flex: 1; min-width: 8rem; border: 0; background: transparent; outline: none; padding: 0.2rem; color: var(--fg); }
+
+/* ── Writing editor: a quiet page, details at the side ───────────────── */
+.admin .ed-bar {
+  position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem;
+  margin: -1.5rem -1rem 0; padding: 0.75rem 1rem; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line);
+}
+.admin .ed-lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.admin .ed-lang label { padding: 0.2rem 0.8rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; cursor: pointer; color: var(--soft); }
+.admin .ed-lang label:has(input:checked) { background: var(--fg); color: var(--bg); }
+.admin .ed-lang label:has(input:focus-visible) { outline: 2px solid var(--orange); }
+.admin .ed:has(input[name="edlang"][value="id"]:checked) .ed-langpane[data-lang="en"],
+.admin .ed:has(input[name="edlang"][value="en"]:checked) .ed-langpane[data-lang="id"] { display: none; }
+.admin .ed-grid { display: grid; gap: 2.5rem; margin-top: 2rem; }
+@media (min-width: 1100px) {
+  .admin .ed-grid { grid-template-columns: minmax(0, 1fr) 19rem; gap: 3.5rem; }
+  .admin .ed-side { position: sticky; top: 5rem; align-self: start; max-height: calc(100dvh - 6rem); overflow: auto; }
+}
+.admin .ed-page { width: 100%; max-width: 46rem; margin-inline: auto; }
+.admin .ed-side { display: grid; gap: 1.1rem; align-content: start; padding: 1.1rem; border: 1px solid var(--line); border-radius: 1rem; }
+.admin .ed-title, .admin .ed-sub {
+  display: block; width: 100%; resize: none; border: 0; background: transparent; color: var(--fg); outline: none; padding: 0;
+  field-sizing: content; overflow: hidden;
+}
+.admin .ed-title { font-family: var(--font-bricolage), var(--font-geist), sans-serif; font-weight: 700; font-size: clamp(2.1rem, 4.5vw, 3.2rem); line-height: 1.05; letter-spacing: -0.02em; }
+.admin .ed-sub { margin-top: 0.9rem; font-size: 1.2rem; line-height: 1.45; color: var(--soft); }
+.admin .ed-title::placeholder, .admin .ed-sub::placeholder { color: var(--soft); opacity: 0.55; }
+/* the body: no box, just the text and a slim toolbar that follows */
+.admin .ed-page > .ed-langpane > div:last-child { margin-top: 1.75rem; border: 0; background: transparent; }
+.admin .ed-page [role="toolbar"] { top: 3.4rem; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); padding: 0.25rem 0.5rem; margin-bottom: 1rem; box-shadow: 0 6px 24px -16px rgb(0 0 0 / 0.4); }
+.admin .ed-page [role="toolbar"] button, .admin .ed-page [role="toolbar"] label { border-radius: 999px; }
+.admin .ed-page .ProseMirror { padding: 0 !important; min-height: 50vh; font-size: 1.15rem; line-height: 1.75; }
+.admin .ed-og { width: 100%; aspect-ratio: 1200 / 630; border-radius: 0.6rem; border: 1px solid var(--line); background: var(--tint); }

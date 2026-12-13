@@ -8,6 +8,7 @@ import { signOut } from './actions'
 import { AdminNav } from './nav'
 import { CommandPalette } from './command'
 import { TabBar } from './tabbar'
+import { Instant } from './instant'
 import { ThemeScript, ThemeToggle } from '@/components/theme'
 
 export const metadata: Metadata = {
@@ -30,6 +31,9 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
       </head>
       <body className="v2 admin min-h-dvh">
         <CommandPalette />
+        <Suspense>
+          <Instant />
+        </Suspense>
         <div className="mx-auto grid max-w-[1320px] grid-cols-[minmax(0,1fr)] gap-8 px-4 py-6 sm:px-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-14">
           <aside className="admin-aside lg:sticky lg:top-6 lg:self-start">
             <Link href="/admin" className="inline-flex" aria-label="Admin">

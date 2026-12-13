@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { PageHead, wrap } from '@/components/site'
 import { getSite } from '@/lib/content'
-import { hasLocale, type Locale } from '@/lib/i18n'
+import { hasLocale, type Locale, pageAlternates } from '@/lib/i18n'
 
 const copy = {
   id: {
@@ -32,7 +32,7 @@ const copy = {
 
 export async function generateMetadata({ params }: PageProps<'/[lang]/privacy'>): Promise<Metadata> {
   const { lang } = await params
-  return { title: copy[hasLocale(lang) ? lang : 'id'].title }
+  return { title: copy[hasLocale(lang) ? lang : 'id'].title, alternates: pageAlternates(lang, '/privacy') }
 }
 
 /** The privacy policy: what visitors share, and what the owner's back office does with Google data. */

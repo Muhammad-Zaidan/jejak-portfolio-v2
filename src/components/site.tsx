@@ -81,9 +81,8 @@ export const dateFmt = (iso: string | null, lang: Locale, month: 'short' | 'long
   iso ? new Date(iso).toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month, year: 'numeric' }) : ''
 
 /** A post as a card: thumbnail (photo or generated), category, title, then date and length. */
-export function PostCard({ e, lang, n, className = '' }: { e: Entry; lang: Locale; n?: number; className?: string }) {
+export function PostCard({ e, lang, cat, n, className = '' }: { e: Entry; lang: Locale; cat: string; n?: number; className?: string }) {
   const t = dict[lang]
-  const cat = e.category ? t.categories[e.category] : ''
   return (
     <li data-cat={e.category ?? 'none'} className={`post ${className}`}>
       <Link href={`/${lang}/writing/${e.slug}`} className="post-card group">

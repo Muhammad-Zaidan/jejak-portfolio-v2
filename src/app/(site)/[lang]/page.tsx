@@ -9,7 +9,7 @@ import { Talk } from '@/components/talk'
 import { Preloader } from '@/components/preloader'
 import { Scrub } from '@/components/scrub'
 import { Process } from '@/components/process'
-import { categories, getSite, listProjects, listPublicEntries, readMinutes, tr, type Entry } from '@/lib/content'
+import { catName, listCategories, getSite, listProjects, listPublicEntries, readMinutes, tr, type Entry } from '@/lib/content'
 import { dict, hasLocale, type Locale } from '@/lib/i18n'
 import { configured } from '@/lib/supabase'
 import { pad, socials } from '@/components/site'
@@ -20,7 +20,7 @@ export default async function Home({ params }: PageProps<'/[lang]'>) {
   const { lang: raw } = await params
   const lang: Locale = hasLocale(raw) ? raw : 'id'
   const t = dict[lang]
-  const [site, projects, entries] = await Promise.all([getSite(lang), listProjects(), listPublicEntries()])
+  const [site, projects, entries, cats] = await Promise.all([getSite(lang), listProjects(), listPublicEntries(), listCategories()])
   const h = site.home
   const shown = (id: string) => !site.hide.includes(id)
   // selected work: project articles the owner featured, or all of them if none is picked yet
@@ -106,7 +106,7 @@ export default async function Home({ params }: PageProps<'/[lang]'>) {
                 {projectRows.map((r, i) => (
                   <li key={r.title} className="show-card" style={{ '--i': i } as CSSProperties}>
                     <Link href={r.href} className="show-inner group">
-                      <span className="show-cover" aria-hidden>{r.entry ? <Cover e={r.entry} label={t.categories.project} /> : <span className="show-cover-empty">{r.title[0]}</span>}</span>
+                      <span className="show-cover" aria-hidden>{r.entry ? <Cover e={r.entry} label={catName(cats, 'project', lang)} /> : <span className="show-cover-empty">{r.title[0]}</span>}</span>
                       <span className="show-body">
                         <span className="show-top">
                           <span className="show-num">{String(i + 1).padStart(2, '0')}</span>
@@ -133,9 +133,9 @@ export default async function Home({ params }: PageProps<'/[lang]'>) {
               <h2 className="display-font text-[clamp(3.4rem,8vw,7.5rem)] leading-[0.88]!">{h.writing}</h2>
               <p className="mt-6 max-w-[26ch] text-[clamp(1.15rem,1.7vw,1.45rem)] leading-snug text-[var(--soft)]">{h.writingLine}</p>
               <p className="mt-8 flex flex-wrap gap-2">
-                {categories.filter((c) => c !== 'project' && entries.some((e) => e.category === c)).map((c) => (
+                {cats.map((x) => x.slug).filter((c) => c !== 'project' && entries.some((e) => e.category === c)).map((c) => (
                   <span key={c} className="rounded-full border border-[var(--line)] px-3 py-1 text-sm">
-                    {t.categories[c]} <span className="text-[var(--orange)]">{entries.filter((e) => e.category === c).length}</span>
+                    {catName(cats, c, lang)} <span className="text-[var(--orange)]">{entries.filter((e) => e.category === c).length}</span>
                   </span>
                 ))}
               </p>
@@ -146,7 +146,7 @@ export default async function Home({ params }: PageProps<'/[lang]'>) {
                   <span className="rail-thumb"><Cover e={e} /></span>
                 </ViewTransition>
                 <span className="mt-4 flex justify-between gap-4 text-sm text-[var(--soft)]">
-                  <span>{e.category ? t.categories[e.category] : ''}</span>
+                  <span>{catName(cats, e.category, lang)}</span>
                   <span className="text-[var(--orange)]">{readMinutes(tr(e, 'body', lang))} {t.readMin}</span>
                 </span>
                 <span className="display-font mt-2 block text-[clamp(1.7rem,2.4vw,2.4rem)] leading-[1]! transition-colors group-hover:text-[var(--orange)]">{tr(e, 'title', lang)}</span>
