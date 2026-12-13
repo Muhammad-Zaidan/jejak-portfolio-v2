@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { idr, requireOwner } from '@/lib/owner'
+import { allRows } from '@/lib/rows'
 import { summarize } from '@/lib/money'
 import { addAccount, addCategory, deleteAccount, deleteCategory, updateAccount, updateCategory } from '../../actions'
 
@@ -14,7 +15,7 @@ export default async function MoneySettings() {
   const [accounts, categories, tx] = await Promise.all([
     db.from('accounts').select('*').order('name'),
     db.from('categories').select('*').order('kind').order('name'),
-    db.from('transactions').select('amount, date, account_id, category_id'),
+    allRows(() => db.from('transactions').select('amount, date, account_id, category_id').order('id')),
   ])
   for (const r of [accounts, categories, tx]) if (r.error) throw new Error(r.error.message)
   const A = accounts.data!, C = categories.data!

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { summarize } from '@/lib/money'
 import { beforeNextPay, planFrom, planHorizon } from '@/lib/plan'
 import { idr, requireOwner, today } from '@/lib/owner'
+import { allRows } from '@/lib/rows'
 import { addGoal, addIncome, addTransaction, deleteGoal, updateGoal, setHorizon, deleteIncome, deleteTransaction, reviewTx, setBudget, updateIncome, updateTransaction } from '../actions'
 
 const shift = (m: string, by: number) => {
@@ -38,8 +39,8 @@ export default async function Finance({ searchParams }: PageProps<'/admin/financ
     db.from('accounts').select('*').order('name'),
     db.from('categories').select('*').order('kind').order('name'),
     db.from('budgets').select('*').eq('month', `${m}-01`),
-    // shortcut: loads every transaction to compute balances; fine for years of personal use, page it past ~50k rows.
-    db.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }),
+    // every transaction, for the balances; shortcut: all in memory, fine for years of personal use, rethink past ~50k rows
+    allRows(() => db.from('transactions').select('*').order('date', { ascending: false }).order('created_at', { ascending: false }).order('id')),
     db.from('incomes').select('*').order('starts'),
     db.from('goals').select('*').order('created_at'),
     db.from('debts').select('monthly, day, left, next').gt('left', 0),

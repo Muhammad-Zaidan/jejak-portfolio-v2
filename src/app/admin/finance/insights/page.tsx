@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { analyse, type MonthStat } from '@/lib/insights'
 import { idr, requireOwner, today } from '@/lib/owner'
+import { allRows } from '@/lib/rows'
 import { Bars, Compare, Line } from '../../charts'
 
 const monthName = (m: string, style: 'short' | 'long' = 'short') => new Date(`${m}-01T00:00:00`).toLocaleDateString('id-ID', { month: style, ...(style === 'long' ? { year: 'numeric' } : {}) })
@@ -10,7 +11,7 @@ const dayName = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('id-
 export default async function Insights() {
   const db = await requireOwner()
   const [tx, categories, accounts] = await Promise.all([
-    db.from('transactions').select('amount, date, account_id, category_id, note'),
+    allRows(() => db.from('transactions').select('amount, date, account_id, category_id, note').order('id')),
     db.from('categories').select('id, name, kind'),
     db.from('accounts').select('id, opening_balance'),
   ])

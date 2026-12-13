@@ -3,6 +3,7 @@ import { after } from 'next/server'
 import { syncBankMail } from '@/lib/gmail'
 import { eventDay, eventTime, listEvents, type CalEvent } from '@/lib/gcal'
 import { idr, requireOwner, today, TZ } from '@/lib/owner'
+import { allRows } from '@/lib/rows'
 import { allowances, beforeNextPay, debtMatches, goalOutlook, planFrom, planHorizon } from '@/lib/plan'
 import { summarize } from '@/lib/money'
 import { addTransaction, quickCapture, syncMailNow } from './actions'
@@ -30,7 +31,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
     db.from('accounts').select('id, name').order('name'),
     db.from('categories').select('id, name').eq('kind', 'expense').order('name'),
     // for today's spending allowance
-    db.from('transactions').select('amount, date, account_id, category_id'),
+    allRows(() => db.from('transactions').select('amount, date, account_id, category_id').order('id')),
     db.from('accounts').select('id, name, opening_balance').order('name'),
     db.from('categories').select('id, kind, name'),
     db.from('incomes').select('amount, day, starts, ends'),
