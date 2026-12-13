@@ -1041,12 +1041,18 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .admin .dash-side { display: grid; gap: 1rem; }
 .admin .dash-money { container-type: inline-size; }
 .admin .dash-money-grid { display: grid; gap: 1.25rem; }
-@container (min-width: 540px) {
-  .admin .dash-money-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2.25rem; }
-  .admin .dash-money-grid > div:last-child { padding-left: 2.25rem; border-left: 1px solid var(--line); }
-}
 .admin .dash-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 0.9rem; }
-.admin .dash-stats dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@container (min-width: 540px) {
+  .admin .dash-money-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 2rem; }
+  .admin .dash-money-grid > div:last-child { padding-left: 2rem; border-left: 1px solid var(--line); }
+  /* beside the allowance there is room for one figure per line: label left, amount right */
+  .admin .dash-stats { grid-template-columns: 1fr; gap: 0; margin-top: 0.6rem; }
+  .admin .dash-stats > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.6rem 0; border-top: 1px solid var(--line); }
+  .admin .dash-stats > div:first-child { border-top: 0; }
+  .admin .dash-stats dt { min-height: 0; }
+  .admin .dash-stats dd { font-size: 1.3rem !important; white-space: nowrap; }
+}
+.admin .dash-stats dd { font-variant-numeric: tabular-nums; }
 .admin .dash-quiet { display: grid; margin-top: 0.4rem; }
 .admin .dash-quiet a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0; border-top: 1px solid var(--line); }
 .admin .dash-quiet li:first-child a { border-top: 0; }
