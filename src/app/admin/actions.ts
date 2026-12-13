@@ -251,7 +251,9 @@ const toWallets = () => redirect('/admin/finance/settings')
 export async function updateAccount(f: FormData) {
   const db = await requireOwner()
   const kind = ['cash', 'bank', 'ewallet'].includes(s(f, 'kind')) ? s(f, 'kind') : 'bank'
-  const opening_balance = Number(s(f, 'opening_balance').replace(/[^\d-]/g, '')) || 0
+  // the form gives today's balance; opening = today's balance + (opening − today's balance as the page saw it)
+  const balance = Number(s(f, 'balance').replace(/[^\d-]/g, '')) || 0
+  const opening_balance = balance + (Number(s(f, 'offset')) || 0)
   check((await db.from('accounts').update({ name: s(f, 'name'), kind, opening_balance }).eq('id', s(f, 'id'))).error)
   toWallets()
 }

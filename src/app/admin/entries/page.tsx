@@ -73,7 +73,16 @@ export default async function Entries({ searchParams }: PageProps<'/admin/entrie
           </li>
         ))}
       </ul>
-      {data.length === 0 && <p className="mt-6 text-muted">Belum ada.</p>}
+      {data.length === 0 && (
+        <div className="card mt-6 grid justify-items-start gap-3 py-8">
+          <p className="text-lg">{q || visibility || category || type ? 'Tidak ada yang cocok dengan filter ini.' : notes ? 'Belum ada catatan.' : title === 'Proyek' ? 'Belum ada proyek.' : 'Belum ada tulisan.'}</p>
+          <p className="note">{notes ? 'Catatan dan ide bersifat pribadi, tidak tampil di situs.' : 'Tulisan berstatus Publik tampil di situs dan punya kartu share sendiri.'}</p>
+          <span className="flex flex-wrap gap-2">
+            <Link href={newHref} className="btn">+ {notes ? 'Catatan baru' : title === 'Proyek' ? 'Proyek baru' : 'Tulisan pertama'}</Link>
+            {(q || visibility || category || type) && <Link href={base} className="btn btn-quiet">Hapus filter</Link>}
+          </span>
+        </div>
+      )}
     </div>
   )
 }

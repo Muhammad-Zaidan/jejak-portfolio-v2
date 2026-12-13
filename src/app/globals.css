@@ -1034,3 +1034,27 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .admin .ed-page [role="toolbar"] button, .admin .ed-page [role="toolbar"] label { border-radius: 999px; }
 .admin .ed-page .ProseMirror { padding: 0 !important; min-height: 50vh; font-size: 1.15rem; line-height: 1.75; }
 .admin .ed-og { width: 100%; aspect-ratio: 1200 / 630; border-radius: 0.6rem; border: 1px solid var(--line); background: var(--tint); }
+
+/* ── Dashboard: the money card wide, the rest beside it ──────────────── */
+.admin .dash-cards { display: grid; gap: 1rem; align-items: start; }
+@media (min-width: 1024px) { .admin .dash-cards { grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); } }
+.admin .dash-side { display: grid; gap: 1rem; }
+.admin .dash-money { container-type: inline-size; }
+.admin .dash-money-grid { display: grid; gap: 1.25rem; }
+@container (min-width: 620px) {
+  .admin .dash-money-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2.25rem; }
+  .admin .dash-money-grid > div:last-child { padding-left: 2.25rem; border-left: 1px solid var(--line); }
+}
+.admin .dash-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 0.9rem; }
+.admin .dash-stats dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.admin .dash-quiet { display: grid; margin-top: 0.4rem; }
+.admin .dash-quiet a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 0; border-top: 1px solid var(--line); }
+.admin .dash-quiet li:first-child a { border-top: 0; }
+.admin .dash-quiet a:hover { color: var(--orange); }
+.admin .debt-month > summary { display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; gap: 1rem; padding: 0.8rem 0; cursor: pointer; list-style: none; }
+.admin .debt-month > summary::-webkit-details-marker { display: none; }
+.admin .debt-month > summary::after { content: '›'; color: var(--soft); transition: rotate 150ms; }
+.admin .debt-month[open] > summary::after { rotate: 90deg; }
+.admin .debt-month > summary { grid-template-columns: 1fr auto auto 1rem; }
+.admin .debt-month ul { display: grid; padding: 0 0 0.8rem; }
+.admin .debt-month li { display: grid; grid-template-columns: 3.5rem 1fr auto; gap: 0.75rem; padding: 0.3rem 0; font-size: 0.92rem; }

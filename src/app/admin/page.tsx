@@ -59,6 +59,15 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const newDebt = (debtChanges.data ?? []).reduce((a, c) => a + Number(c.amount), 0)
   const answered = new Set((comments.data ?? []).filter((c) => c.by_owner && c.parent_id).map((c) => c.parent_id))
   const waiting = (comments.data ?? []).filter((c) => !c.by_owner && !answered.has(c.id))
+  const hasGoals = outlook.goals.length > 0
+  const agendaBusy = Array.isArray(events) ? events.some((e) => [d0, d1].includes(eventDay(e))) : true
+  const quiet: [string, string, string][] = [
+    ...(agendaBusy ? [] : [['Agenda', 'kosong hari ini & besok', '/admin/calendar'] as [string, string, string]]),
+    ...(waiting.length ? [] : [['Komentar', 'semua sudah dibalas', '/admin/comments'] as [string, string, string]]),
+    ...((drafts.data ?? []).length ? [] : [['Draft', 'tidak ada', '/admin/entries?visibility=draft'] as [string, string, string]]),
+    ...((notes.data ?? []).length ? [] : [['Catatan', 'belum ada', '/admin/entries?kind=notes'] as [string, string, string]]),
+    ...((messages.data ?? []).length ? [] : [['Pesan', 'belum ada', '/admin/messages'] as [string, string, string]]),
+  ]
   // the quick expense form starts on the account used last
   const lastAccount = tx.data?.[0]?.account_id
   const hour = Number(new Date().toLocaleString('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }))
@@ -113,12 +122,8 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
         </form>
       </section>
 
-      <section className="dash-cards grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <div className="card">
-          <CardHead title="Agenda" href="/admin/calendar" />
-          <Agenda events={events} d0={d0} d1={d1} />
-        </div>
-
+      {/* money is checked most, so it gets the wide card; the rest only take room when they have something to show */}
+      <section className="dash-cards">
         <div className="card dash-money">
           <CardHead title="Uang bulan ini" href="/admin/finance" />
           <div className="dash-balance">
@@ -126,17 +131,19 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
             <span className={`text-3xl font-semibold tabular-nums ${total < 0 ? 'text-accent' : ''}`}>{idr(total)}</span>
             <span className="note">{(allAccounts.data ?? []).map((a) => `${a.name} ${idr(balance.get(a.id) ?? 0)}`).join(' · ')}</span>
           </div>
+          <div className="dash-money-grid">
+          <div>
           <p className="note mt-3">Sisa jatah jajan hari ini</p>
           <p className={`text-4xl tabular-nums ${P.leftToday < 0 ? 'text-accent' : ''}`}>{idr(P.leftToday)}</p>
-          <p className="note">dari {idr(P.perDay)}/hari sampai {P.until === monthEnd ? 'akhir bulan' : 'gajian berikutnya'}, setelah menyisihkan untuk target</p>
+          <p className="note">dari {idr(P.perDay)}/hari sampai {P.until === monthEnd ? 'akhir bulan' : 'gajian berikutnya'}{hasGoals ? ', setelah menyisihkan untuk target' : ', setelah menyisihkan cicilan'}</p>
           <table className="dash-spans">
-            <thead><tr><th scope="col">Jatah jajan per hari</th><th scope="col">Tanpa target</th><th scope="col">Dengan target</th></tr></thead>
+            <thead><tr><th scope="col">Jatah jajan per hari</th>{hasGoals ? <><th scope="col">Tanpa target</th><th scope="col">Dengan target</th></> : <th scope="col">Per hari</th>}</tr></thead>
             <tbody>
               {([['Sampai gajian', spans.now], ['Setelah gajian', spans.next], ['Rata-rata sampai akhir rencana', spans.all]] as const).map(([label, x]) => x && (
                 <tr key={label}>
                   <th scope="row">{label}<span className="note">{shortDate(x.from)} – {shortDate(x.to)}</span></th>
                   <td>{idr(x.plain)}</td>
-                  <td className={x.goals > 0 ? '' : 'text-accent'}>{idr(x.goals)}</td>
+                  {hasGoals && <td className={x.goals > 0 ? '' : 'text-accent'}>{idr(x.goals)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -159,11 +166,13 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
               </ul>
             </div>
           )}
-          <dl className="mt-4 grid grid-cols-2 gap-4">
+          </div>
+          <div>
+          <dl className="dash-stats">
             <div><dt className="note">Keluar hari ini</dt><dd className="text-2xl">{idr(spentToday)}</dd></div>
             <div><dt className="note">Keluar bulan ini</dt><dd className="text-2xl">{idr(spent)}</dd></div>
             <div><dt className="note">Utang bertambah bulan ini</dt><dd className={`text-2xl ${newDebt > 0 ? 'text-accent' : ''}`}>{idr(newDebt)}</dd></div>
-            <div><dt className="note">Total utang</dt><dd className="text-2xl"><Link href="/admin/finance/debts">{idr(owed)}</Link></dd></div>
+            <div><dt className="note">Total utang</dt><dd className="text-2xl"><Link href="/admin/finance/debts" className="lift">{idr(owed)}</Link></dd></div>
           </dl>
           <form action={syncMailNow} className="mt-3 flex flex-wrap items-center gap-3">
             <input type="hidden" name="to" value="/admin" />
@@ -182,33 +191,52 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
               <div className="meter mt-2"><span style={{ width: `${Math.min(100, (spent / budget) * 100)}%` }} className={spent > budget ? 'is-over' : ''} /></div>
             </div>
           )}
+          </div>
+          </div>
         </div>
 
-        <div className="card">
-          <CardHead title="Menunggu balasan" href="/admin/comments" count={waiting.length} />
-          <List
-            empty="Semua komentar sudah dibalas."
-            rows={waiting.slice(0, 3).map((c) => ({
-              href: '/admin/comments',
-              title: `${c.name}: ${c.body}`,
-              meta: (c.entries as unknown as { title_id: string } | null)?.title_id ?? '',
-            }))}
-          />
-        </div>
-
-        <div className="card">
-          <CardHead title="Lanjutkan menulis" href="/admin/entries?visibility=draft" />
-          <List empty="Tidak ada draft." rows={(drafts.data ?? []).map((d) => ({ href: `/admin/entries/${d.id}`, title: d.title_id || d.title_en || '(tanpa judul)', meta: new Date(d.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) }))} />
-        </div>
-
-        <div className="card">
-          <CardHead title="Catatan terbaru" href="/admin/entries?kind=notes" />
-          <List empty="Belum ada catatan." rows={(notes.data ?? []).map((n) => ({ href: `/admin/entries/${n.id}`, title: n.title_id || n.title_en || '(tanpa judul)', meta: n.type === 'idea' ? 'Ide' : n.type === 'journal' ? 'Jurnal' : 'Catatan' }))} />
-        </div>
-
-        <div className="card">
-          <CardHead title="Pesan" href="/admin/messages" />
-          <List empty="Belum ada pesan." rows={(messages.data ?? []).map((m) => ({ href: '/admin/messages', title: `${m.name}: ${m.body}`, meta: new Date(m.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) }))} />
+        <div className="dash-side">
+          {agendaBusy && (
+            <div className="card">
+              <CardHead title="Agenda" href="/admin/calendar" />
+              <Agenda events={events} d0={d0} d1={d1} />
+            </div>
+          )}
+          {waiting.length > 0 && (
+            <div className="card">
+              <CardHead title="Menunggu balasan" href="/admin/comments" count={waiting.length} />
+              <List empty="" rows={waiting.slice(0, 3).map((c) => ({ href: '/admin/comments', title: `${c.name}: ${c.body}`, meta: (c.entries as unknown as { title_id: string } | null)?.title_id ?? '' }))} />
+            </div>
+          )}
+          {(drafts.data ?? []).length > 0 && (
+            <div className="card">
+              <CardHead title="Lanjutkan menulis" href="/admin/entries?visibility=draft" />
+              <List empty="" rows={(drafts.data ?? []).map((d) => ({ href: `/admin/entries/${d.id}`, title: d.title_id || d.title_en || '(tanpa judul)', meta: new Date(d.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) }))} />
+            </div>
+          )}
+          {(notes.data ?? []).length > 0 && (
+            <div className="card">
+              <CardHead title="Catatan terbaru" href="/admin/entries?kind=notes" />
+              <List empty="" rows={(notes.data ?? []).map((n) => ({ href: `/admin/entries/${n.id}`, title: n.title_id || n.title_en || '(tanpa judul)', meta: n.type === 'idea' ? 'Ide' : n.type === 'journal' ? 'Jurnal' : 'Catatan' }))} />
+            </div>
+          )}
+          {(messages.data ?? []).length > 0 && (
+            <div className="card">
+              <CardHead title="Pesan" href="/admin/messages" />
+              <List empty="" rows={(messages.data ?? []).map((m) => ({ href: '/admin/messages', title: `${m.name}: ${m.body}`, meta: new Date(m.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) }))} />
+            </div>
+          )}
+          {/* everything with nothing to show, in one quiet card */}
+          {quiet.length > 0 && (
+            <div className="card">
+              <p className="card-title">Semua tenang</p>
+              <ul className="dash-quiet">
+                {quiet.map(([label, state, href]) => (
+                  <li key={label}><Link href={href}><span>{label}</span><span className="note">{state}</span></Link></li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </section>
     </div>

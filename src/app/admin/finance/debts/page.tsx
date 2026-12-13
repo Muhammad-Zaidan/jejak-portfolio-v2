@@ -67,10 +67,17 @@ export default async function Debts() {
         <section className="card">
           <h2 className="text-xl font-semibold">Jadwal per bulan</h2>
           <ul className="mt-3">
-            {months.map(([m, list]) => (
-              <li key={m} className="grid gap-1 border-t border-ink/15 py-3">
-                <span className="flex justify-between gap-3"><span className="capitalize">{monthName(m)}</span><span className="tabular-nums font-semibold">{idr(sum(list))}</span></span>
-                <span className="note">{list.map((x) => `${x.debt.name} ${idr(x.amount)} (tgl ${+x.date.slice(8)})`).join(' · ')}</span>
+            {months.map(([m, list], i) => (
+              // the next three months open; later ones fold to one line until tapped
+              <li key={m} className="border-t border-[var(--line)]">
+                <details open={i < 3} className="debt-month">
+                  <summary><span className="capitalize">{monthName(m)}</span><span className="note">{list.length} tagihan</span><span className="tabular-nums font-semibold">{idr(sum(list))}</span></summary>
+                  <ul>
+                    {[...list].sort((a, b) => a.date.localeCompare(b.date)).map((x) => (
+                      <li key={x.debt.id + x.date}><span className="note tabular-nums">tgl {+x.date.slice(8)}</span><span>{x.debt.name}</span><span className="tabular-nums">{idr(x.amount)}</span></li>
+                    ))}
+                  </ul>
+                </details>
               </li>
             ))}
           </ul>

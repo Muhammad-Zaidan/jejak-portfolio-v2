@@ -32,7 +32,7 @@ export default async function MoneySettings() {
 
       <section className="grid gap-3">
         <h2 className="text-xl font-semibold">Dompet & rekening</h2>
-        <p className="note">Saldo awal adalah saldo sebelum transaksi pertama yang tercatat. Ubah ini kalau saldo di sini beda dengan aplikasi bank.</p>
+        <p className="note">Saldo beda dengan aplikasi bank? Ketik saldo yang benar di <b>Saldo sekarang</b>, riwayat transaksinya tidak berubah.</p>
         <ul className="grid gap-3">
           {A.map((a) => {
             const n = count('account_id', a.id)
@@ -44,20 +44,24 @@ export default async function MoneySettings() {
                   <label className="grid gap-1"><span className="note">Jenis</span>
                     <select name="kind" defaultValue={a.kind} className="field">{kinds.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                   </label>
-                  <label className="grid gap-1"><span className="note">Saldo awal</span><input name="opening_balance" defaultValue={Number(a.opening_balance)} inputMode="numeric" className="field" /></label>
+                  {/* the owner types today's balance; the opening balance is worked out from it */}
+                  <input type="hidden" name="offset" value={Number(a.opening_balance) - (balance.get(a.id) ?? 0)} />
+                  <label className="grid gap-1"><span className="note">Saldo sekarang</span><input name="balance" defaultValue={balance.get(a.id) ?? 0} inputMode="numeric" className="field tabular-nums" /></label>
                   <button className="btn btn-quiet">Simpan</button>
                 </form>
-                <form action={deleteAccount} className="mt-2 flex flex-wrap items-center gap-2 note">
+                <details className="mt-2 note">
+                <summary className="cursor-pointer">{idr(balance.get(a.id) ?? 0)} · {n} transaksi · hapus…</summary>
+                <form action={deleteAccount} className="mt-2 flex flex-wrap items-center gap-2">
                   <input type="hidden" name="id" value={a.id} />
-                  <span>Saldo sekarang <b className="tabular-nums">{idr(balance.get(a.id) ?? 0)}</b> · {n} transaksi</span>
                   {n > 0 && (
                     <select name="to" required className="field w-auto!" aria-label="Pindahkan transaksinya ke" defaultValue="">
                       <option value="" disabled>pindahkan transaksinya ke…</option>
                       {A.filter((x) => x.id !== a.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                     </select>
                   )}
-                  <button className="lift" data-remove>{n > 0 ? 'pindahkan lalu hapus' : 'hapus'}</button>
+                  <button className="lift text-accent" data-remove data-confirm={`Hapus dompet ${a.name}?`}>{n > 0 ? 'pindahkan lalu hapus' : 'hapus'}</button>
                 </form>
+                </details>
               </li>
             )
           })}
@@ -95,7 +99,7 @@ export default async function MoneySettings() {
                         {C.filter((x) => x.kind === k && x.id !== c.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                       </select>
                     )}
-                    <button className="lift" data-remove>{n > 0 ? 'gabung & hapus' : 'hapus'}</button>
+                    <button className="lift" data-remove data-confirm={`Hapus kategori ${c.name}?`}>{n > 0 ? 'gabung & hapus' : 'hapus'}</button>
                   </form>
                 </li>
               )
