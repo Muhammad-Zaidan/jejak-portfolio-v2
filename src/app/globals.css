@@ -1013,11 +1013,13 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .admin .ed:has(input[name="edlang"][value="id"]:checked) .ed-langpane[data-lang="en"],
 .admin .ed:has(input[name="edlang"][value="en"]:checked) .ed-langpane[data-lang="id"] { display: none; }
 .admin .ed-grid { display: grid; gap: 2.5rem; margin-top: 2rem; }
+/* on a laptop the editor takes the whole window: the writing in the middle, the details at the right edge */
+.admin-shell:has(.ed) { max-width: none; }
 @media (min-width: 1100px) {
-  .admin .ed-grid { grid-template-columns: minmax(0, 1fr) 19rem; gap: 3.5rem; }
+  .admin .ed-grid { grid-template-columns: minmax(0, 1fr) 22rem; gap: 3.5rem; }
   .admin .ed-side { position: sticky; top: 5rem; align-self: start; max-height: calc(100dvh - 6rem); overflow: auto; }
 }
-.admin .ed-page { width: 100%; max-width: 46rem; margin-inline: auto; }
+.admin .ed-page { width: 100%; max-width: 56rem; margin-inline: auto; }
 .admin .ed-side { display: grid; gap: 1.1rem; align-content: start; padding: 1.1rem; border: 1px solid var(--line); border-radius: 1rem; }
 .admin .ed-title, .admin .ed-sub {
   display: block; width: 100%; resize: none; border: 0; background: transparent; color: var(--fg); outline: none; padding: 0;
