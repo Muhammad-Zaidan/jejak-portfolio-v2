@@ -1041,7 +1041,7 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .admin .dash-side { display: grid; gap: 1rem; }
 .admin .dash-money { container-type: inline-size; }
 .admin .dash-money-grid { display: grid; gap: 1.25rem; }
-@container (min-width: 620px) {
+@container (min-width: 540px) {
   .admin .dash-money-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 2.25rem; }
   .admin .dash-money-grid > div:last-child { padding-left: 2.25rem; border-left: 1px solid var(--line); }
 }
