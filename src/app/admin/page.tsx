@@ -200,7 +200,7 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
         <div className="dash-side">
           {soon.length + bills.length > 0 && (
             <div className="card">
-              <CardHead title="Yang harus beres" href="/admin/tasks" count={soon.length + bills.length} />
+              <CardHead title="Harus beres" href="/admin/tasks" count={soon.length + bills.length} />
               <ul className="mt-2">
                 {bills.map((b) => (
                   <li key={b.debt.id + b.date} className="task">
@@ -280,7 +280,7 @@ function CardHead({ title, href, count }: { title: string; href: string; count?:
         {title}
         {!!count && <span className="badge">{count}</span>}
       </h2>
-      <Link href={href} className="note link">Buka →</Link>
+      <Link href={href} className="note link whitespace-nowrap">Buka →</Link>
     </div>
   )
 }

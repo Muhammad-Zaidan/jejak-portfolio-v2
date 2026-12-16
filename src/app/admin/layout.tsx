@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
+import { connection } from 'next/server'
 import { Suspense } from 'react'
 import '../globals.css'
 import { fontVars } from '../fonts'
@@ -27,6 +28,7 @@ export const instant = false
 
 /** The box knows the wallets by name, so "kopi 25rb cash" is read right. Signed out, row level security returns none. */
 async function Palette() {
+  await connection() // per request, like every admin page
   const { data } = configured ? await (await sessionDb()).from('accounts').select('name').order('name') : { data: null }
   return <CommandPalette accounts={(data ?? []).map((a) => a.name as string)} />
 }

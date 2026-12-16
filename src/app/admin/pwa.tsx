@@ -1,4 +1,5 @@
 'use client'
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import type { Kind } from '@/lib/capture'
 import { capture } from './actions'
@@ -7,11 +8,15 @@ import { drop, waiting } from './queue'
 /** Registers the service worker (notifications, offline page) and sends what was written without signal. */
 export function Pwa() {
   const [sent, setSent] = useState(0)
+  const signedIn = !usePathname().startsWith('/admin/login')
   useEffect(() => {
     navigator.serviceWorker?.register('/sw.js', { scope: '/admin', updateViaCache: 'none' }).catch(() => {})
+  }, [])
+  useEffect(() => {
+    if (!signedIn) return
     let running = false
     const flush = async () => {
-      if (running || !navigator.onLine || location.pathname.startsWith('/admin/login')) return
+      if (running || !navigator.onLine) return
       running = true
       let n = 0
       for (const w of waiting())
@@ -29,6 +34,6 @@ export function Pwa() {
     flush()
     addEventListener('online', flush)
     return () => removeEventListener('online', flush)
-  }, [])
+  }, [signedIn])
   return sent ? <p role="status" className="sent-note" onAnimationEnd={() => setSent(0)}>{sent} catatan offline sudah terkirim.</p> : null
 }
