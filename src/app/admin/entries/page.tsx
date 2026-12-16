@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { requireOwner } from '@/lib/owner'
+import { taskFromEntry } from '../actions'
 
 const typeLabel = { note: 'Catatan', idea: 'Ide', journal: 'Jurnal', article: 'Artikel' }
 const statusLabel = { draft: 'Draft', private: 'Privat', unlisted: 'Unlisted', public: 'Publik' }
@@ -58,7 +59,7 @@ export default async function Entries({ searchParams }: PageProps<'/admin/entrie
       </div>
       <ul className="mt-6 divide-y divide-[var(--line)] border-y border-[var(--line)]">
         {data.map((e) => (
-          <li key={e.id}>
+          <li key={e.id} className={notes ? 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2' : undefined}>
             <Link href={`/admin/entries/${e.id}`} className="row">
               <span className="min-w-0 truncate font-medium">
                 {e.title_id || e.title_en || '(tanpa judul)'}
@@ -70,6 +71,7 @@ export default async function Entries({ searchParams }: PageProps<'/admin/entrie
               <span className={`note ${e.visibility === 'public' ? 'text-[var(--orange)]' : ''}`}>{statusLabel[e.visibility as keyof typeof statusLabel]}</span>
               <span className="note hidden sm:block">{new Date(e.updated_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</span>
             </Link>
+            {notes && <form action={taskFromEntry}><input type="hidden" name="id" value={e.id} /><button className="note lift whitespace-nowrap">+ tugas</button></form>}
           </li>
         ))}
       </ul>

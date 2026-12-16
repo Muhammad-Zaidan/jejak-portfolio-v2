@@ -35,16 +35,18 @@ export async function listEvents(db: Db, from: string, to: string): Promise<CalE
   return data ? data.items : null
 }
 
-export async function createEvent(db: Db, e: { summary: string; date: string; start?: string; end?: string }) {
-  const body = e.start
-    ? {
-        summary: e.summary,
-        start: { dateTime: `${e.date}T${e.start}:00`, timeZone: TZ },
-        end: { dateTime: `${e.date}T${e.end || e.start}:00`, timeZone: TZ },
-      }
-    : { summary: e.summary, start: { date: e.date }, end: { date: e.date } }
-  return call(db, '', { method: 'POST', body: JSON.stringify(body) })
-}
+type When = { date: string; start?: string; end?: string }
+// the unused form is sent as null: changing an event from a day to an hour must clear the day
+const when = (e: When) =>
+  e.start
+    ? { start: { dateTime: `${e.date}T${e.start}:00`, timeZone: TZ, date: null }, end: { dateTime: `${e.date}T${e.end || e.start}:00`, timeZone: TZ, date: null } }
+    : { start: { date: e.date, dateTime: null }, end: { date: e.date, dateTime: null } }
+
+export const createEvent = (db: Db, e: When & { summary: string }) => call(db, '', { method: 'POST', body: JSON.stringify({ summary: e.summary, ...when(e) }) })
+
+/** Renames an event and, when a date is given, moves it. Without one its times stay exactly as they are. */
+export const updateEvent = (db: Db, id: string, e: { summary: string } & Partial<When>) =>
+  call(db, `/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ summary: e.summary, ...(e.date && when({ ...e, date: e.date })) }) })
 
 export const deleteEvent = (db: Db, id: string) => call(db, `/${encodeURIComponent(id)}`, { method: 'DELETE' })
 

@@ -1,15 +1,20 @@
 'use server'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { updateTag } from 'next/cache'
-import { createEvent, deleteEvent } from '@/lib/gcal'
-import { requireOwner, today, type Db } from '@/lib/owner'
-import { cleanLive, copyKeys, sections, type SiteData } from '@/lib/site'
+import { refresh, updateTag } from 'next/cache'
+import { createEvent, deleteEvent, updateEvent } from '@/lib/gcal'
+import { clock, requireOwner, today, type Db } from '@/lib/owner'
+import { copyKeys, sections, type SiteData } from '@/lib/site'
 import { createClient } from '@supabase/supabase-js'
 import { sessionDb } from '@/lib/supabase'
-import { recordSignIn } from '@/lib/device'
+import { deviceName, recordSignIn } from '@/lib/device'
 import { syncBankMail } from '@/lib/gmail'
-import { nextDue } from '@/lib/plan'
+import { backupToDrive } from '@/lib/backup'
+import { matchRule } from '@/lib/bankmail'
+import { advanceDebt, categoryNamed, installmentCategory, linkPayment } from '@/lib/bills'
+import { describe, kindLabel, parseCapture, type Kind } from '@/lib/capture'
+import { notify } from '@/lib/push'
+import { nextRepeat } from '@/lib/tasks'
 import { tagSlug } from '@/lib/tags'
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
@@ -36,6 +41,19 @@ export async function signInEmail(f: FormData) {
   })
   const { error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: `${origin}/admin/confirm`, shouldCreateUser: false } })
   redirect(error ? `/admin/login?e=send&m=${encodeURIComponent(error.message)}` : '/admin/login?sent=1')
+}
+
+/**
+ * The sign-in link from the email, pasted instead of opened. An app on the iPhone home screen has its own storage, so a
+ * link that opens in Safari signs in Safari and not the app.
+ */
+export async function signInPasted(f: FormData) {
+  const token = /^https:\/\//.test(s(f, 'link')) && URL.canParse(s(f, 'link')) ? new URL(s(f, 'link')).searchParams.get('token') : null
+  if (!token) redirect('/admin/login?e=link&sent=1')
+  const db = await sessionDb()
+  const { error } = await db.auth.verifyOtp({ token_hash: token, type: 'magiclink' })
+  if (error) redirect('/admin/login?e=failed')
+  redirect((await noteSignIn('email')) ? '/admin' : '/admin/login?e=forbidden')
 }
 
 /** After a passkey sign-in in the browser: confirm it is the owner (or sign straight out) and note the device. */
@@ -141,26 +159,126 @@ export async function deleteEntryCategory(f: FormData) {
   toCats()
 }
 
-/** One box on the dashboard: first line becomes the title, the rest the body. */
-export async function quickCapture(f: FormData) {
+export type Captured = { ok: boolean; said: string }
+
+/**
+ * The one way in for everything typed quickly: the dashboard box, Ctrl+K, the to-do page and notes kept while offline.
+ * `id` is made on the device, so the same line sent twice is saved once; `day` and `now` are when it was written.
+ */
+export async function capture(input: { text: string; id: string; kind?: Kind; day?: string; now?: string }): Promise<Captured> {
   const db = await requireOwner()
-  const text = s(f, 'text')
-  if (!text) return
-  const [title, ...rest] = text.split('\n')
-  const type = s(f, 'type') === 'idea' ? 'idea' : 'note'
-  const { error } = await db.from('entries').insert({
-    type,
-    visibility: 'private',
-    idea_stage: type === 'idea' ? 'new' : null,
-    title_id: title.slice(0, 200),
-    // the editor stores HTML: one paragraph per non-empty line, escaped
-    body_id: rest
-      .filter((l) => l.trim())
-      .map((l) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
-      .join(''),
-  })
+  const text = String(input.text ?? '').trim().slice(0, 5000)
+  const id = /^[0-9a-f-]{36}$/i.test(input.id) ? input.id : crypto.randomUUID()
+  if (!text) return { ok: false, said: 'Belum ada yang ditulis.' }
+  const { data: accounts, error } = await db.from('accounts').select('id, name').order('name')
   check(error)
-  redirect('/admin?captured=1')
+  const day = /^\d{4}-\d\d-\d\d$/.test(input.day ?? '') ? input.day! : today()
+  const now = /^\d\d:\d\d$/.test(input.now ?? '') ? input.now! : clock()
+  const force = input.kind && Object.hasOwn(kindLabel, input.kind) ? input.kind : undefined
+  const c = parseCapture(text, { today: day, now, accounts: accounts!.map((a) => a.name), force })
+  // saved before: the answer got lost on the way, the line did not
+  const once = (e: { code: string; message: string } | null) => check(e?.code === '23505' ? null : e)
+
+  if (c.kind === 'task') {
+    once((await db.from('tasks').insert({ id, title: c.title, note: c.rest, due: c.due, at: c.at, repeat: c.repeat, starts: c.repeat && c.due })).error)
+  } else if (c.kind === 'expense' || c.kind === 'income') {
+    if (!c.amount) return { ok: false, said: 'Jumlahnya belum ada. Contoh: kopi 25rb' }
+    const { data: last } = await db.from('transactions').select('account_id').order('created_at', { ascending: false }).limit(1).maybeSingle()
+    const account = accounts!.find((a) => a.name === c.account) ?? accounts!.find((a) => a.id === last?.account_id) ?? accounts![0]
+    if (!account) return { ok: false, said: 'Belum ada dompet. Buat dulu di Dompet & kategori.' }
+    const cat = await guessCategory(db, c.title, c.kind)
+    once((await db.from('transactions').insert({ id, date: c.due ?? day, amount: c.amount, account_id: account.id, category_id: cat.id, note: c.title })).error)
+    c.account = `${account.name} · ${cat.name}`
+  } else {
+    once((await db.from('entries').insert({
+      id,
+      type: c.kind,
+      visibility: 'private',
+      idea_stage: c.kind === 'idea' ? 'new' : null,
+      title_id: c.title,
+      // the editor stores HTML: one paragraph per non-empty line, escaped
+      body_id: c.rest.split('\n').filter((l) => l.trim()).map((l) => `<p>${l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`).join(''),
+    })).error)
+  }
+  refresh()
+  return { ok: true, said: describe(c, day) }
+}
+
+/** Files money the way the owner filed it before: the same words, then a standing rule, else the catch-all. */
+async function guessCategory(db: Db, title: string, kind: 'income' | 'expense') {
+  const like = title.replace(/[%_\\]/g, '\\$&')
+  const [same, rules] = await Promise.all([
+    db.from('transactions').select('categories!inner(id, name, kind)').eq('categories.kind', kind).ilike('note', like).order('date', { ascending: false }).limit(1).maybeSingle(),
+    db.from('tx_rules').select('pattern, categories!inner(id, name, kind)').eq('categories.kind', kind),
+  ])
+  type Cat = { id: string; name: string }
+  const hit = (same.data ?? matchRule(rules.data ?? [], { merchant: title, what: '' }))?.categories as unknown as Cat | undefined
+  if (hit) return hit
+  const name = kind === 'income' ? 'Pemasukan lain' : 'Belum dikategorikan'
+  return { id: await categoryNamed(db, name, kind), name }
+}
+
+// ── To-dos ──────────────────────────────────────────────────────────────
+
+const toTasks = () => redirect('/admin/tasks')
+
+/** Done, or not done after all. A repeating one moves to its next date instead. */
+export async function toggleTask(f: FormData) {
+  const db = await requireOwner()
+  const { data: t, error } = await db.from('tasks').select('due, repeat, starts, done_at').eq('id', s(f, 'id')).maybeSingle()
+  check(error)
+  if (t?.repeat && t.due) {
+    // matched on the date as well, so pressing twice does not skip a turn
+    check((await db.from('tasks').update({ due: nextRepeat(t.starts ?? t.due, t.repeat, t.due, today()), reminded_at: null }).eq('id', s(f, 'id')).eq('due', t.due)).error)
+  } else if (t) check((await db.from('tasks').update({ done_at: t.done_at ? null : new Date().toISOString() }).eq('id', s(f, 'id'))).error)
+  redirect(/^\/admin(\/|\?|$)/.test(s(f, 'to')) ? s(f, 'to') : '/admin/tasks')
+}
+
+export async function updateTask(f: FormData) {
+  const db = await requireOwner()
+  const due = day(f, 'due')
+  const repeat = due && ['day', 'week', 'month', 'year'].includes(s(f, 'repeat')) ? s(f, 'repeat') : null
+  const at = due && /^\d\d:\d\d/.test(s(f, 'at')) ? s(f, 'at') : null
+  const moved = s(f, 'due') !== s(f, 'was_due') || s(f, 'repeat') !== s(f, 'was_repeat') // a new title must not move the day it counts from
+  check((await db.from('tasks').update({ title: s(f, 'title').slice(0, 300), note: s(f, 'note').slice(0, 4000), due, at, repeat, ...(moved && { starts: repeat && due }), reminded_at: null }).eq('id', s(f, 'id'))).error)
+  toTasks()
+}
+
+/** Not today: the same to-do, tomorrow. */
+export async function postponeTask(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('tasks').update({ due: today(1), reminded_at: null }).eq('id', s(f, 'id'))).error)
+  toTasks()
+}
+
+export async function deleteTask(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('tasks').delete().eq('id', s(f, 'id'))).error)
+  toTasks()
+}
+
+/** A note or idea that needs doing: the to-do keeps a link back to it. */
+export async function taskFromEntry(f: FormData) {
+  const db = await requireOwner()
+  const { data: e, error } = await db.from('entries').select('id, title_id, title_en').eq('id', s(f, 'id')).single()
+  check(error)
+  check((await db.from('tasks').insert({ title: (e!.title_id || e!.title_en || 'Tanpa judul').slice(0, 300), entry_id: e!.id })).error)
+  toTasks()
+}
+
+// ── Notifications ───────────────────────────────────────────────────────
+
+export async function savePush(sub: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }) {
+  const db = await requireOwner()
+  const device = deviceName((await headers()).get('user-agent') ?? '')
+  check((await db.from('push_subscriptions').upsert({ endpoint: String(sub.endpoint), p256dh: String(sub.keys?.p256dh), auth: String(sub.keys?.auth), device })).error)
+  return notify(db, { title: 'Notifikasi aktif', body: `Pengingat akan muncul di ${device}.`, url: '/admin/tasks', tag: 'test' })
+}
+
+export async function removePush(f: FormData) {
+  const db = await requireOwner()
+  check((await db.from('push_subscriptions').delete().eq('endpoint', s(f, 'endpoint'))).error)
+  redirect('/admin/devices')
 }
 
 // ── Comments ────────────────────────────────────────────────────────────
@@ -383,19 +501,6 @@ export async function payDebt(f: FormData) {
   toDebts()
 }
 
-async function installmentCategory(db: Db) {
-  const { data: cat } = await db.from('categories').select('id').eq('kind', 'expense').eq('name', 'Cicilan & paylater').maybeSingle()
-  if (cat) return cat.id as string
-  const made = await db.from('categories').insert({ name: 'Cicilan & paylater', kind: 'expense' }).select('id').single()
-  check(made.error)
-  return made.data!.id as string
-}
-
-/** One installment off: one fewer left, the next due a month on. */
-async function advanceDebt(db: Db, id: string, d: { day: number; left: number; next: string }) {
-  check((await db.from('debts').update({ left: Math.max(0, d.left - 1), next: nextDue(d.next, d.day) }).eq('id', id)).error)
-}
-
 /** Marked paid by hand, with no transaction logged (it was paid some other way or logged elsewhere). */
 export async function markDebtPaid(f: FormData) {
   const db = await requireOwner()
@@ -419,11 +524,7 @@ export async function answerDebtMatch(f: FormData) {
   if (s(f, 'answer') !== 'yes') {
     check((await db.from('transactions').update({ not_debt: true }).eq('id', tx)).error)
   } else {
-    const { data: d, error } = await db.from('debts').select('name, day, left, next').eq('id', s(f, 'debt')).single()
-    check(error)
-    const category_id = await installmentCategory(db)
-    check((await db.from('transactions').update({ debt_id: s(f, 'debt'), category_id, note: `Bayar ${d!.name}`, reviewed: true }).eq('id', tx)).error)
-    await advanceDebt(db, s(f, 'debt'), d!)
+    await linkPayment(db, tx, s(f, 'debt'))
   }
   redirect(/^\/admin(\/|\?|$)/.test(s(f, 'to')) ? s(f, 'to') : '/admin/finance/debts')
 }
@@ -477,12 +578,26 @@ export async function disconnectGoogle() {
   redirect('/admin/devices')
 }
 
+/** The nightly copy to Google Drive, right now. A failure is kept on the page it returns to. */
+export async function backupNow() {
+  const db = await requireOwner()
+  await backupToDrive(db).catch((e: Error) => console.error('backup:', e.message))
+  redirect('/admin/data')
+}
+
 // ── Calendar ────────────────────────────────────────────────────────────
 
 export async function addEvent(f: FormData) {
   const db = await requireOwner()
   await createEvent(db, { summary: s(f, 'summary'), date: s(f, 'date'), start: s(f, 'start'), end: s(f, 'end') })
   redirect(s(f, 'from') || '/admin/calendar')
+}
+
+export async function changeEvent(f: FormData) {
+  const db = await requireOwner()
+  const same = ['date', 'start', 'end'].every((k) => s(f, k) === s(f, `was_${k}`))
+  await updateEvent(db, s(f, 'id'), { summary: s(f, 'summary'), ...(!same && { date: s(f, 'date'), start: s(f, 'start'), end: s(f, 'end') }) })
+  redirect('/admin/calendar')
 }
 
 export async function removeEvent(f: FormData) {
@@ -503,10 +618,6 @@ export async function saveSite(f: FormData) {
     about: String(f.get(`${l}.about`) ?? ''),
   })
   const show = f.getAll('show').map(String)
-  const live = (() => {
-    if (!f.has('live')) return undefined
-    try { return cleanLive(JSON.parse(String(f.get('live')))) ?? undefined } catch { return undefined }
-  })()
   const data: SiteData = {
     name: s(f, 'name'),
     email: /^\S+@\S+\.\S+$/.test(s(f, 'email')) ? s(f, 'email') : '',
@@ -516,7 +627,6 @@ export async function saveSite(f: FormData) {
     whatsapp: url('whatsapp'),
     accent: f.get('accent_default') === 'on' ? '' : s(f, 'accent'),
     hide: sections.map(([id]) => id).filter((id) => !show.includes(id)),
-    live,
     id: copy('id'),
     en: copy('en'),
   }

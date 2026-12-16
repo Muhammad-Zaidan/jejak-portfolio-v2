@@ -6,8 +6,6 @@ import { Hologram } from '@/components/hologram'
 import { Rail } from '@/components/rail'
 import { Traits } from '@/components/traits'
 import { Talk } from '@/components/talk'
-import { Live } from '@/components/live'
-import { defaultLive } from '@/lib/live'
 import { Preloader } from '@/components/preloader'
 import { Scrub } from '@/components/scrub'
 import { Process } from '@/components/process'
@@ -95,7 +93,7 @@ export default async function Home({ params }: PageProps<'/[lang]'>) {
           </div>
         </Chapter>
         )}
-        {shown('siapa') && <Traits words={h.words as [string, string][]} stories={h.stories as [string, string][]} hints={h.eggs} label={h.values} />}
+        {shown('siapa') && <Traits words={h.words as [string, string][]} stories={h.stories as [string, string][]} hints={h.eggs} />}
 
         {shown('apa') && projectRows.length > 0 && (
         <Chapter id="apa" label={h.what}>
@@ -125,14 +123,6 @@ export default async function Home({ params }: PageProps<'/[lang]'>) {
               <Link href={`/${lang}/projects`} className="show-all link">{t.allProjects} →</Link>
             </>
           )}
-        </Chapter>
-        )}
-
-        {/* Sites that are already online: a grid of cards, each opening the site itself. */}
-        {shown('live') && (site.live ?? defaultLive).length > 0 && (
-        <Chapter id="live" label={h.live}>
-          <p className="rise max-w-[30ch] text-[clamp(1.35rem,2.4vw,2rem)] leading-[1.25]">{h.liveIntro}</p>
-          <Live lang={lang} open={h.liveOpen} sites={site.live ?? defaultLive} />
         </Chapter>
         )}
 

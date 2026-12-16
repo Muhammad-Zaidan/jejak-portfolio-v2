@@ -4,9 +4,12 @@ import { syncBankMail } from '@/lib/gmail'
 import { eventDay, eventTime, listEvents, type CalEvent } from '@/lib/gcal'
 import { idr, requireOwner, today, TZ } from '@/lib/owner'
 import { allRows } from '@/lib/rows'
-import { allowances, beforeNextPay, debtMatches, goalOutlook, planFrom, planHorizon } from '@/lib/plan'
+import { allowances, beforeNextPay, debtMatches, debtDues, goalOutlook, planFrom, planHorizon } from '@/lib/plan'
 import { summarize } from '@/lib/money'
-import { addTransaction, quickCapture, syncMailNow } from './actions'
+import { dayLabel } from '@/lib/tasks'
+import { addTransaction, syncMailNow } from './actions'
+import { CaptureBox } from './capture-box'
+import { TaskCheck } from './tasks/task-row'
 
 /**
  * The page opened every morning: the day's agenda, money so far, what is waiting for an answer, and the two things
@@ -14,13 +17,13 @@ import { addTransaction, quickCapture, syncMailNow } from './actions'
  */
 export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const db = await requireOwner()
-  const { captured, logged, synced, jajan: rawJajan } = await searchParams
+  const { logged, synced, jajan: rawJajan } = await searchParams
   const d0 = today()
   const d1 = today(1)
   const month = d0.slice(0, 7)
   const nextMonth = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7), 1)).toISOString().slice(0, 10)
 
-  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, debts, settings, debtChanges, unlinked, unclear] = await Promise.all([
+  const [events, tx, budgets, drafts, notes, comments, messages, accounts, categories, allTx, allAccounts, allCategories, incomes, goals, debts, settings, debtChanges, unlinked, unclear, tasks, google] = await Promise.all([
     listEvents(db, d0, d1).catch((e: Error) => e),
     db.from('transactions').select('amount, date, account_id, categories!inner(kind)').eq('categories.kind', 'expense').gte('date', `${month}-01`).lt('date', nextMonth).order('created_at', { ascending: false }),
     db.from('budgets').select('amount').eq('month', `${month}-01`),
@@ -36,11 +39,13 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
     db.from('categories').select('id, kind, name'),
     db.from('incomes').select('amount, day, starts, ends'),
     db.from('goals').select('id, name, price, deadline'),
-    db.from('debts').select('id, monthly, day, left, next').gt('left', 0),
+    db.from('debts').select('id, name, monthly, day, left, next').gt('left', 0),
     db.from('finance_settings').select('horizon').maybeSingle(),
     db.from('debt_changes').select('amount').gt('amount', 0).gte('date', `${month}-01`).lt('date', nextMonth),
     db.from('transactions').select('id, amount, date, categories!inner(kind)').eq('categories.kind', 'expense').is('debt_id', null).eq('not_debt', false).gte('date', today(-60)),
     db.from('transactions').select('id', { count: 'exact', head: true }).eq('reviewed', false),
+    db.from('tasks').select('id, title, due, at, done_at').is('done_at', null).lte('due', d1).order('due').order('at', { nullsFirst: false }).limit(50),
+    db.from('integrations').select('error').eq('provider', 'google').maybeSingle(),
   ])
   // new bank emails are read after this page is sent, so opening the app never waits on Gmail
   after(() => syncBankMail(db).catch((e: Error) => console.error('bank mail sync:', e.message)))
@@ -60,8 +65,11 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
   const answered = new Set((comments.data ?? []).filter((c) => c.by_owner && c.parent_id).map((c) => c.parent_id))
   const waiting = (comments.data ?? []).filter((c) => !c.by_owner && !answered.has(c.id))
   const hasGoals = outlook.goals.length > 0
+  const soon = tasks.data ?? []
+  const bills = debtDues(debts.data ?? []).filter((b) => b.date <= today(3))
   const agendaBusy = Array.isArray(events) ? events.some((e) => [d0, d1].includes(eventDay(e))) : true
   const quiet: [string, string, string][] = [
+    ...(soon.length + bills.length ? [] : [['Tugas', 'beres sampai besok', '/admin/tasks'] as [string, string, string]]),
     ...(agendaBusy ? [] : [['Agenda', 'kosong hari ini & besok', '/admin/calendar'] as [string, string, string]]),
     ...(waiting.length ? [] : [['Komentar', 'semua sudah dibalas', '/admin/comments'] as [string, string, string]]),
     ...((drafts.data ?? []).length ? [] : [['Draft', 'tidak ada', '/admin/entries?visibility=draft'] as [string, string, string]]),
@@ -84,23 +92,17 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
         <div className="flex flex-wrap gap-2">
           <Link href="/admin/entries/new?type=article" className="btn">+ Tulisan</Link>
           <Link href="/admin/finance" className="btn-quiet btn">Keuangan</Link>
-          <span className="note hidden self-center sm:inline">Ctrl K untuk semua perintah</span>
         </div>
       </header>
 
+      {google.data?.error && (
+        <p role="alert" className="card text-accent">
+          Sinkron email bank gagal, jadi saldo di bawah bisa belum lengkap. {google.data.error} <Link href="/admin/devices" className="link">Periksa koneksi →</Link>
+        </p>
+      )}
+
       <section className="dash-quick grid gap-4 lg:grid-cols-2">
-        <form action={quickCapture} className="card grid gap-2">
-          <label htmlFor="capture" className="card-title">Catat cepat</label>
-          <textarea id="capture" name="text" rows={2} className="field" placeholder="Baris pertama jadi judul…" required />
-          <div className="flex items-center gap-2">
-            <select name="type" className="field w-auto!" aria-label="Jenis">
-              <option value="note">Catatan</option>
-              <option value="idea">Ide</option>
-            </select>
-            <button className="btn ml-auto">Simpan</button>
-          </div>
-          {captured && <p role="status" className="note">Tersimpan di Catatan.</p>}
-        </form>
+        <CaptureBox accounts={(accounts.data ?? []).map((a) => a.name)} label="Catat apa saja" placeholder="kopi 25rb · bayar kos besok jam 9 · ide: …" />
 
         <form id="catat" action={addTransaction} className="card grid gap-2">
           <input type="hidden" name="to" value="/admin?logged=1" />
@@ -196,6 +198,32 @@ export default async function Today({ searchParams }: PageProps<'/admin'>) {
         </div>
 
         <div className="dash-side">
+          {soon.length + bills.length > 0 && (
+            <div className="card">
+              <CardHead title="Yang harus beres" href="/admin/tasks" count={soon.length + bills.length} />
+              <ul className="mt-2">
+                {bills.map((b) => (
+                  <li key={b.debt.id + b.date} className="task">
+                    <span className="task-bill" aria-hidden>Rp</span>
+                    <Link href="/admin/finance/debts" className="grid hover:text-[var(--orange)]">
+                      <span>Bayar {b.debt.name}</span>
+                      <span className={`note ${b.date < d0 ? 'text-accent' : ''}`}>{idr(b.amount)} · {dayLabel(b.date, d0)}</span>
+                    </Link>
+                  </li>
+                ))}
+                {soon.slice(0, 6).map((t) => (
+                  <li key={t.id} className="task" data-row>
+                    <TaskCheck t={t} to="/admin" />
+                    <Link href="/admin/tasks" className="grid min-w-0 hover:text-[var(--orange)]">
+                      <span>{t.title}</span>
+                      <span className={`note ${t.due < d0 ? 'text-accent' : ''}`}>{dayLabel(t.due, d0)}{t.at && ` ${t.at.slice(0, 5).replace(':', '.')}`}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {soon.length > 6 && <Link href="/admin/tasks" className="note link">{soon.length - 6} lagi →</Link>}
+            </div>
+          )}
           {agendaBusy && (
             <div className="card">
               <CardHead title="Agenda" href="/admin/calendar" />

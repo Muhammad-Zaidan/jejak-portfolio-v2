@@ -3,7 +3,9 @@ import { DEVICE_COOKIE, deviceName } from '@/lib/device'
 import { requireOwner } from '@/lib/owner'
 import Link from 'next/link'
 import { googleConfigured } from '@/lib/google'
-import { deletePasskey, disconnectGoogle, forgetDevice, renamePasskey, syncMailNow } from '../actions'
+import { pushKey } from '@/lib/push'
+import { deletePasskey, disconnectGoogle, forgetDevice, removePush, renamePasskey, syncMailNow } from '../actions'
+import { PushToggle } from '../push-toggle'
 import { AddPasskey } from '../passkey'
 
 const when = (iso: string) => new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -16,10 +18,12 @@ export default async function Devices({ searchParams }: PageProps<'/admin/device
   const db = await requireOwner()
   const { google: gState, synced } = await searchParams
   const here = (await cookies()).get(DEVICE_COOKIE)?.value
-  const [passkeys, signIns, google] = await Promise.all([
+  const [passkeys, signIns, google, pushes, publicKey] = await Promise.all([
     db.auth.passkey.list(),
     db.from('sign_ins').select('*').order('at', { ascending: false }).limit(200),
-    db.from('integrations').select('email, scopes, synced_at, updated_at').eq('provider', 'google').maybeSingle(),
+    db.from('integrations').select('email, scopes, synced_at, updated_at, error').eq('provider', 'google').maybeSingle(),
+    db.from('push_subscriptions').select('endpoint, device, created_at').order('created_at'),
+    pushKey(db),
   ])
   const g = google.data
   if (signIns.error) throw new Error(signIns.error.message)
@@ -52,6 +56,7 @@ export default async function Devices({ searchParams }: PageProps<'/admin/device
           {g ? (
             <>
               <p>Terhubung sebagai <b>{g.email || 'akun Google'}</b></p>
+              {g.error && <p role="alert" className="text-accent">Sinkron terakhir gagal: {g.error}</p>}
               <p className="note">
                 {g.scopes.includes('calendar') ? '✓ Kalender' : '✗ Kalender'} · {g.scopes.includes('gmail.readonly') ? '✓ Email transaksi bank (hanya baca)' : '✗ Email transaksi bank'}
                 {g.synced_at && <> · email terakhir dicek {when(g.synced_at)}</>}
@@ -69,6 +74,22 @@ export default async function Devices({ searchParams }: PageProps<'/admin/device
             </>
           )}
         </div>
+      </section>
+
+      <section id="notifikasi" className="grid gap-4">
+        <h2 className="text-2xl font-semibold">Notifikasi</h2>
+        <p className="text-muted">Pengingat tugas pada jamnya, ringkasan tiap pagi jam 06.30, dan peringatan kalau sinkron bank atau cadangan gagal.</p>
+        {(pushes.data ?? []).length > 0 && (
+          <ul className="grid gap-2">
+            {pushes.data!.map((p) => (
+              <li key={p.endpoint} className="card flex items-baseline justify-between gap-3">
+                <span>{p.device} <span className="note">sejak {when(p.created_at)}</span></span>
+                <form action={removePush}><input type="hidden" name="endpoint" value={p.endpoint} /><button className="note lift" data-remove>matikan</button></form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <PushToggle publicKey={publicKey} />
       </section>
 
       <section className="grid gap-4">

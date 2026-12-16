@@ -1,6 +1,6 @@
 # Portfolio & Personal OS
 
-Satu situs, dua sisi. Sisi depan `/id` dan `/en` adalah portfolio publik dan tulisan, bergaya Lab Notebook untuk kerangkanya dan Editorial untuk artikel. Sisi belakang `/admin` adalah dashboard pribadi: agenda Google Calendar, catatan dan ide, tulisan, keuangan, proyek, dan pesan masuk.
+Satu situs, dua sisi. Sisi depan `/id` dan `/en` adalah portfolio publik dan tulisan, bergaya Lab Notebook untuk kerangkanya dan Editorial untuk artikel. Sisi belakang `/admin` adalah dashboard pribadi: tugas dan pengingat, agenda Google Calendar, catatan dan ide, tulisan, keuangan, proyek, dan pesan masuk.
 
 Stack: Next.js 16 (App Router, Cache Components), Supabase (Postgres + Auth + RLS), Tailwind 4. Deploy ke Vercel.
 
@@ -42,13 +42,23 @@ Tanpa `.env.local` situs tetap jalan dengan isi kosong, dan `/admin` menampilkan
 | Halaman publik | `src/app/(site)/[lang]/` |
 | Admin dan semua aksi tulis | `src/app/admin/`, `src/app/admin/actions.ts` |
 | Google Calendar | `src/lib/gcal.ts` |
+| Baca kalimat cepat ("kopi 25rb", "bayar kos besok jam 9") | `src/lib/capture.ts`, aksi `capture` |
+| Tugas; tagihan diambil langsung dari `debts` | `src/app/admin/tasks/`, `src/lib/tasks.ts`, `src/lib/bills.ts` |
+| Notifikasi HP dan ringkasan pagi | `src/lib/push.ts`, `src/app/api/remind/`, `public/sw.js` |
+| Jadwal otomatis (pg_cron) | `supabase/migrations/0009_mail_cron.sql`, `0016_task_cron.sql` |
 
 Isi publik di-cache satu jam dan diperbarui langsung setiap kali Anda menyimpan dari admin.
+
+## Cadangan
+
+- **Tiap malam jam 01.00** seluruh data disalin ke tabel `snapshots` (disimpan 30 hari), lalu jam 01.30 ke Google Drive kalau izinnya sudah diberikan (Admin → Data & cadangan). Di Drive ada paling banyak 31 berkas yang ditimpa bergantian.
+- **Memulihkan:** buka `supabase/restore.sql`, ganti tanggalnya, lalu jalankan di Supabase → SQL Editor. Semua data diganti dengan isi hari itu, atau tidak berubah sama sekali kalau cadangannya tidak lengkap. Cara ini diuji di `tests/tasks.test.mjs`.
+- Tabel baru harus ditambahkan ke `export_data()` **dan** daftar di `restore.sql`.
 
 ## Belum dibuat (sengaja, sesuai fase PRD atau untuk menjaga MVP kecil)
 
 - API ingest untuk Hermes (fase 2). Kolom `source`, `external_id`, dan `reviewed` di `transactions` sudah disiapkan.
-- Halaman `/arsip` (Timeline Hidup), tugas, jurnal harian, PWA, dan halaman Now/Uses (fase 2).
+- Halaman `/arsip` (Timeline Hidup), jurnal harian, dan halaman Now/Uses (fase 2).
 - Pencarian di halaman Tulisan publik dan daftar isi artikel.
-- Tautan antar catatan (backlink), syntax highlighting di blok kode, dan edit event kalender (bisa tambah dan hapus).
+- Tautan antar catatan (backlink) dan syntax highlighting di blok kode.
 - Rate limit formulir kontak (sementara honeypot dan batas panjang di database).

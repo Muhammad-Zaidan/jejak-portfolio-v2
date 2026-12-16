@@ -2,10 +2,8 @@ import { Area, Field } from '@/components/fields'
 import { RichEditor } from '@/components/rich-editor'
 import { dict, site as env } from '@/lib/i18n'
 import { requireOwner } from '@/lib/owner'
-import { defaultLive } from '@/lib/live'
-import { cleanLive, sections, type Copy, type SiteData } from '@/lib/site'
+import { sections, type Copy, type SiteData } from '@/lib/site'
 import { saveSite } from '../actions'
-import { LiveEditor } from './live-editor'
 
 const langs = [['id', 'Bahasa Indonesia'], ['en', 'English']] as const
 
@@ -55,10 +53,6 @@ export default async function SiteSettings({ searchParams }: PageProps<'/admin/s
             </div>
           </fieldset>
         </div>
-      </Section>
-
-      <Section title="Laman live" hint="Aplikasi yang sudah online di halaman depan. Kalimat pendek tampil di HP, deskripsi di laptop. Ikon paling bagus persegi.">
-        <LiveEditor initial={cleanLive(d.live) ?? defaultLive} />
       </Section>
 
       <Section title="Halaman depan" hint="Kosongkan untuk memakai teks bawaan. Tandai kata aksen di bagian Kenapa dengan *bintang*.">

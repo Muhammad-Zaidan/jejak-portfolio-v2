@@ -23,5 +23,8 @@ export type Db = Awaited<ReturnType<typeof requireOwner>>
 export const today = (offsetDays = 0) =>
   new Date(Date.now() + offsetDays * 864e5).toLocaleDateString('en-CA', { timeZone: TZ })
 
+/** HH:MM in the owner's time zone. */
+export const clock = () => new Date().toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' })
+
 export const idr = (n: number) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n)

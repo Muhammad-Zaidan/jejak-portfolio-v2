@@ -27,19 +27,3 @@ test('steps need all five, accent must be a hex colour', () => {
   assert.equal(mergeSite({ accent: 'red;}' }, 'id').accent, '')
   assert.equal(mergeSite({ accent: '#ff3b30' }, 'id').accent, '#ff3b30')
 })
-
-test('live sites: nothing saved means defaults, saved rows are cleaned', async () => {
-  const { cleanLive } = await import('../src/lib/site.ts')
-  assert.equal(mergeSite({}, 'id').live, null)
-  assert.deepEqual(mergeSite({ live: [] }, 'id').live, [])
-  const [a, ...rest] = cleanLive([
-    { name: ' SiVi ', url: 'https://sivi-eta.vercel.app', icon: 'javascript:alert(1)', tag: { id: 'CV' } },
-    { name: 'No url', url: 'ftp://x' },
-    { name: '', url: 'https://x.dev' },
-  ])
-  assert.equal(rest.length, 0)
-  assert.equal(a.name, 'SiVi')
-  assert.equal(a.icon, '')
-  assert.deepEqual(a.tag, { id: 'CV', en: '' })
-  assert.equal(cleanLive([{ name: 'A', url: 'https://a.dev', icon: '/live/a.svg' }])[0].icon, '/live/a.svg')
-})

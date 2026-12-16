@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/rls.test.mjs tests/crypto.test.mjs tests/money.test.mjs tests/embed.test.mjs tests/marks.test.mjs tests/site.test.mjs tests/plan.test.mjs tests/insights.test.mjs tests/bankmail.test.mjs tests/tags.test.mjs tests/rows.test.mjs",
+    "test": "node --test tests/rls.test.mjs tests/crypto.test.mjs tests/money.test.mjs tests/embed.test.mjs tests/marks.test.mjs tests/site.test.mjs tests/plan.test.mjs tests/insights.test.mjs tests/bankmail.test.mjs tests/tags.test.mjs tests/rows.test.mjs tests/capture.test.mjs tests/tasks.test.mjs",
     "db": "node --env-file=.env.local -e \"const u=process.env.SUPABASE_DB_URL;if(!u)throw new Error('Isi SUPABASE_DB_URL di .env.local');process.exit(require('child_process').spawnSync('npx supabase db push --yes --db-url \\\"'+u+'\\\"',{stdio:'inherit',shell:true}).status)\""
   },
   "dependencies": {
@@ -21,7 +21,8 @@
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "three": "^0.186.1"
+    "three": "^0.186.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.10",
@@ -30,6 +31,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.186.0",
+    "@types/web-push": "^3.6.4",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",

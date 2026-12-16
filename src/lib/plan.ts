@@ -37,6 +37,18 @@ export function debtMatches<D extends Debt & { id: string }, T extends { id: str
   return out
 }
 
+/**
+ * The matches that need no question: an odd amount (never a round thousand, which could be anything) paid from ten days
+ * before the due date to a week after, where one open debt and one transaction fit each other and nothing else does.
+ */
+export function sureMatches<D extends Debt & { id: string }, T extends { id: string; amount: number | string; date: string }>(debts: D[], txs: T[]) {
+  const fits = (d: D, t: T) => d.left > 0 && Number(d.monthly) === Number(t.amount) && daysBetween(t.date, d.next) <= 10 && daysBetween(d.next, t.date) <= 7
+  return txs.flatMap((tx) => {
+    const [debt, other] = debts.filter((d) => fits(d, tx))
+    return debt && !other && Number(tx.amount) % 1000 !== 0 && txs.filter((t) => fits(debt, t)).length === 1 ? [{ debt, tx }] : []
+  })
+}
+
 /** The due date one month after `due`, on `day` or the month's last day if shorter. */
 export function nextDue(due: string, day: number) {
   const last = endOfMonth(due, 1)
