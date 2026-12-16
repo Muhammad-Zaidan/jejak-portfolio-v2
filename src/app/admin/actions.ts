@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { updateTag } from 'next/cache'
 import { createEvent, deleteEvent } from '@/lib/gcal'
 import { requireOwner, today, type Db } from '@/lib/owner'
-import { copyKeys, sections, type SiteData } from '@/lib/site'
+import { cleanLive, copyKeys, sections, type SiteData } from '@/lib/site'
 import { createClient } from '@supabase/supabase-js'
 import { sessionDb } from '@/lib/supabase'
 import { recordSignIn } from '@/lib/device'
@@ -503,6 +503,10 @@ export async function saveSite(f: FormData) {
     about: String(f.get(`${l}.about`) ?? ''),
   })
   const show = f.getAll('show').map(String)
+  const live = (() => {
+    if (!f.has('live')) return undefined
+    try { return cleanLive(JSON.parse(String(f.get('live')))) ?? undefined } catch { return undefined }
+  })()
   const data: SiteData = {
     name: s(f, 'name'),
     email: /^\S+@\S+\.\S+$/.test(s(f, 'email')) ? s(f, 'email') : '',
@@ -512,6 +516,7 @@ export async function saveSite(f: FormData) {
     whatsapp: url('whatsapp'),
     accent: f.get('accent_default') === 'on' ? '' : s(f, 'accent'),
     hide: sections.map(([id]) => id).filter((id) => !show.includes(id)),
+    live,
     id: copy('id'),
     en: copy('en'),
   }

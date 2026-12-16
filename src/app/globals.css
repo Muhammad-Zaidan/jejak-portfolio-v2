@@ -980,6 +980,7 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .v2 .live-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.6rem; }
 .v2 .live-icon { display: block; width: 3.6rem; height: 3.6rem; border-radius: 0.95rem; box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 10%, transparent), 0 10px 24px -14px rgb(0 0 0 / 0.55); transition: translate 600ms cubic-bezier(.16, 1, .3, 1), rotate 600ms cubic-bezier(.16, 1, .3, 1), box-shadow 600ms; }
 .v2 .live-card:hover .live-icon { translate: 0 -3px; rotate: -5deg; box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 10%, transparent), 0 18px 30px -14px rgb(0 0 0 / 0.6); }
+.v2 .live-letter { display: grid; place-items: center; background: var(--fg); color: var(--bg); font-size: 1.6rem; font-weight: 600; }
 .v2 .live-arrow { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--line); font-size: 0.85rem; color: var(--soft); transition: background 350ms, color 350ms, border-color 350ms, rotate 500ms cubic-bezier(.16, 1, .3, 1); }
 .v2 .live-card:hover .live-arrow { background: var(--fg); border-color: var(--fg); color: var(--bg); rotate: 45deg; }
 .v2 .live-name { font-size: clamp(1.2rem, 1.6vw, 1.45rem); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }

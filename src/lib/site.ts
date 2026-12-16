@@ -23,6 +23,9 @@ export type Copy = Partial<Record<CopyKey, string>> & {
   about?: string // HTML from the editor
 }
 
+/** One card in the home page's "Laman live" grid. */
+export type LiveSite = { name: string; url: string; icon: string; tag: { id: string; en: string }; desc: { id: string; en: string } }
+
 export type SiteData = {
   name?: string
   email?: string
@@ -32,8 +35,38 @@ export type SiteData = {
   whatsapp?: string
   accent?: string
   hide?: string[]
+  live?: LiveSite[] // absent: the built-in list in live.ts
   id?: Copy
   en?: Copy
+}
+
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+
+/**
+ * A saved live-sites list made safe to render: rows need a name and an http(s) address; an icon must be an https
+ * address or one of the bundled /live/ files. Not a list at all means nothing was saved yet (null: use the defaults).
+ */
+export function cleanLive(v: unknown): LiveSite[] | null {
+  if (!Array.isArray(v)) return null
+  return v
+    .map((r): LiveSite => {
+      const o = (r ?? {}) as Record<string, unknown>
+      const pair = (x: unknown, max: number) => {
+        const p = (x ?? {}) as Record<string, unknown>
+        return { id: text(p.id, max), en: text(p.en, max) }
+      }
+      const icon = text(o.icon, 500)
+      const url = text(o.url, 500)
+      return {
+        name: text(o.name, 60),
+        url: /^https?:\/\/[^\s"'<>]+$/.test(url) ? url : '',
+        icon: /^https:\/\/[^\s"'<>]+$/.test(icon) || /^\/live\/[\w.-]+$/.test(icon) ? icon : '',
+        tag: pair(o.tag, 80),
+        desc: pair(o.desc, 240),
+      }
+    })
+    .filter((r) => r.name && r.url)
+    .slice(0, 24)
 }
 
 const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' ? v.trim() !== '' : v != null)
@@ -51,6 +84,7 @@ export function mergeSite(data: SiteData, lang: 'id' | 'en', t: (typeof dict)['i
     whatsapp: pick(data.whatsapp, env.whatsapp),
     accent: /^#[0-9a-f]{6}$/i.test(data.accent ?? '') ? data.accent! : '',
     hide: data.hide ?? [],
+    live: cleanLive(data.live),
     now: copy.now?.trim() ?? '',
     footer: pick(copy.footer, t.footer),
     about: copy.about?.trim() ? copy.about : t.about.map((p) => `<p>${p}</p>`).join(''),
