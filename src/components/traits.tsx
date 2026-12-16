@@ -45,29 +45,92 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     let raf = 0, seen = false, smooth = -1, shown = -1, W = 0, H = 0, color = '#ff3b30'
     // where the scope line sits in each scene: in the gap under that scene's word (layout only, transforms ignored)
     let rows: number[] = [], room = 60, pad = 20, soft = '#6a6863', mono = 'monospace'
-    // a touch or a pass of the pointer shakes the line where it lands; the shake dies away and the value's own shape returns
-    let hit = 0, hx = -1, lineY = 0, touched = false
+    // The line is a closed loop. A touch is a disturbance: grab the line and it stretches under your finger like a
+    // string; let go and that value's controller pulls it back onto its own shape, the faint dashed setpoint. Each value
+    // answers in its own way: calm is overdamped, precise critically damped, hungry gets a stronger gain with every
+    // touch, and fun is underdamped and rings. A short scope persistence trails the response and fades.
+    type Bump = { x: number; a: number; v: number; held: boolean }
+    const bumps: Bump[] = []
+    const ghosts: Float32Array[] = []
+    let grab: Bump | null = null, pull = 0, grabs = 0, lineY = 0, touched = false, cur = 0, lastT = 0, tick = 0
     const en = location.pathname.startsWith('/en')
-    const poke = (cx: number, cy: number, force: number) => {
-      const b = stage.getBoundingClientRect()
-      const y = cy - b.top
-      if (Math.abs(y - lineY) > Math.max(70, room)) return
-      hx = cx - b.left
-      hit = Math.min(1, hit + force)
-      touched = true
+    // natural frequency (rad/s) and damping ratio of each value's loop
+    const loop = (k: number): [number, number] => {
+      if (k === 0) return [4.5, 1.8]
+      if (k === 1) return [16, 1]
+      if (k === 2) return [Math.min(30, 5 * 1.3 ** grabs), Math.max(0.35, 0.7 - 0.05 * grabs)]
+      return [10, 0.12]
     }
-    let lx = 0, ly = 0
+    const local = (cx: number, cy: number) => { const r = stage.getBoundingClientRect(); return [cx - r.left, cy - r.top] }
+    const near = (y: number) => Math.abs(y - lineY) < 34
+    const add = (q: Bump) => { if (bumps.length >= 4) bumps.shift(); bumps.push(q) }
+    const drag = (x: number, y: number) => {
+      if (!grab) return
+      const L = Math.min(120, H * 0.14)
+      grab.x = x
+      pull = L * Math.tanh((y - lineY) / L)
+    }
+    const take = (x: number, y: number) => {
+      if (cur === 2) grabs++
+      touched = true
+      grab = { x, a: 0, v: 0, held: true }
+      add(grab)
+      drag(x, y)
+    }
+    const drop = () => { if (grab) grab.held = false; grab = null; stage.style.cursor = '' }
+    // a mouse passing across the line without holding it gives it a flick
+    const flick = (x: number, v: number) => {
+      touched = true
+      const q = bumps.find((o) => !o.held && Math.abs(o.x - x) < 50)
+      if (q) q.v += v
+      else add({ x, a: 0, v, held: false })
+    }
+    let my = -1, mt = 0
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.button) return
+      const [x, y] = local(e.clientX, e.clientY)
+      if (!near(y)) return
+      e.preventDefault()
+      stage.setPointerCapture(e.pointerId)
+      take(x, y)
+      stage.style.cursor = 'grabbing'
+    }
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return
-      const v = Math.hypot(e.clientX - lx, e.clientY - ly)
-      lx = e.clientX; ly = e.clientY
-      poke(e.clientX, e.clientY, Math.min(0.35, v * 0.012))
+      const [x, y] = local(e.clientX, e.clientY)
+      if (grab) return drag(x, y)
+      stage.style.cursor = near(y) ? 'grab' : ''
+      const now = performance.now()
+      if (my >= 0 && now - mt < 80 && Math.abs(y - lineY) < 80 && Math.sign(my - lineY) !== Math.sign(y - lineY)) {
+        const vy = ((y - my) / Math.max(8, now - mt)) * 1000
+        flick(x, clamp(vy * 0.5, -500, 500))
+      }
+      my = y; mt = now
     }
-    const onTouch = (e: TouchEvent) => { const p = e.touches[0]; if (p) poke(p.clientX, p.clientY, e.type === 'touchstart' ? 0.9 : 0.25) }
+    const onUp = (e: PointerEvent) => { if (e.pointerType === 'mouse') drop() }
+    const onTouchStart = (e: TouchEvent) => {
+      const p = e.touches[0]
+      if (!p || e.touches.length > 1) return
+      const [x, y] = local(p.clientX, p.clientY)
+      if (!near(y)) return
+      e.preventDefault()
+      take(x, y)
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      if (!grab) return
+      e.preventDefault()
+      const p = e.touches[0]
+      if (p) { const [x, y] = local(p.clientX, p.clientY); drag(x, y) }
+    }
     if (!still) {
+      stage.addEventListener('pointerdown', onDown)
       stage.addEventListener('pointermove', onMove)
-      stage.addEventListener('touchstart', onTouch, { passive: true })
-      stage.addEventListener('touchmove', onTouch, { passive: true })
+      stage.addEventListener('pointerup', onUp)
+      stage.addEventListener('pointercancel', onUp)
+      stage.addEventListener('touchstart', onTouchStart, { passive: false })
+      stage.addEventListener('touchmove', onTouchMove, { passive: false })
+      stage.addEventListener('touchend', drop)
+      stage.addEventListener('touchcancel', drop)
     }
 
     const resize = () => {
@@ -95,26 +158,74 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       const a = waves[i % waves.length], b = waves[j % waves.length]
       const y0 = rows[i] + (rows[j] - rows[i]) * f
       lineY = y0
+      // the loop: each disturbance is a mass on a spring and damper, tuned to the value on screen
       const now = performance.now()
+      const dt = Math.min(1 / 30, lastT ? (now - lastT) / 1000 : 0)
+      lastT = now
+      cur = Math.min(n - 1, Math.round(pos))
+      const [wn, z] = loop(cur)
+      const h = dt / 4
+      for (let s = 0; s < 4; s++) for (const q of bumps) {
+        if (q.held) {
+          const na = q.a + (pull - q.a) * Math.min(1, h * 30)
+          q.v = h ? (na - q.a) / h : 0
+          q.a = na
+          continue
+        }
+        q.v += (-wn * wn * q.a - 2 * z * wn * q.v) * h
+        q.a += q.v * h
+      }
+      for (let k = bumps.length - 1; k >= 0; k--) {
+        const q = bumps[k]
+        if (!q.held && Math.abs(q.a) < 0.15 && Math.abs(q.v) < 2) bumps.splice(k, 1)
+      }
+      let E = 0
+      for (const q of bumps) E = Math.max(E, Math.abs(q.a))
+      const show = clamp(E / 8)
       // the trace dips while one value hands over to the next, and breathes a little with the scroll's speed
       const amp = Math.min(H * 0.04, 38, room * 0.36) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick * 0.5)
+      const step = 3, m = Math.floor(W / step) + 1
+      const set = new Float32Array(m), ys = new Float32Array(m)
+      for (let k = 0; k < m; k++) {
+        const px = k * step, x = px / W
+        set[k] = y0 - (a(x, t, told[i]) * (1 - f) + b(x, t, told[j]) * f) * amp
+        let o = 0
+        for (const q of bumps) { const w = 46 + 0.35 * Math.abs(q.a); o += q.a * Math.exp(-(((px - q.x) / w) ** 2)) }
+        ys[k] = set[k] + o
+      }
       const fade = ctx.createLinearGradient(0, 0, W, 0)
       fade.addColorStop(0, 'transparent'); fade.addColorStop(0.12, color); fade.addColorStop(0.88, color); fade.addColorStop(1, 'transparent')
-      ctx.strokeStyle = fade
       ctx.lineJoin = ctx.lineCap = 'round'
+      const path = (pts: Float32Array) => {
+        ctx.beginPath()
+        for (let k = 0; k < pts.length; k++) {
+          if (k) ctx.lineTo(k * step, pts[k])
+          else ctx.moveTo(0, pts[k])
+        }
+        ctx.stroke()
+      }
+      // scope persistence: a few earlier frames of the response, fading
+      if (tick++ % 3 === 0) {
+        if (E > 0.6) ghosts.push(ys.slice())
+        else ghosts.shift()
+        if (ghosts.length > 6) ghosts.shift()
+      }
+      ctx.strokeStyle = fade
+      ctx.lineWidth = 1
+      ghosts.forEach((g, k) => { if (g.length === m) { ctx.globalAlpha = 0.04 + 0.035 * k; path(g) } })
+      // the setpoint: the value's own shape, dashed, there only while the line is pushed off it
+      if (show > 0.02) {
+        ctx.globalAlpha = 0.55 * show
+        ctx.strokeStyle = soft
+        ctx.setLineDash([3, 5])
+        path(set)
+        ctx.setLineDash([])
+      }
+      ctx.strokeStyle = fade
       for (const [width, alpha] of [[7, 0.1], [1.5, 0.9]] as const) {
         ctx.globalAlpha = alpha
         ctx.lineWidth = width
-        ctx.beginPath()
-        for (let px = 0; px <= W; px += 2) {
-          const x = px / W
-          const dx = px - hx
-          const shake = hit > 0.003 ? hit * 1.3 * Math.exp(-((dx / 120) ** 2)) * Math.sin(dx / 11 - now / 45) : 0
-          const y = y0 - (a(x, t, told[i]) * (1 - f) + b(x, t, told[j]) * f + shake) * amp
-          if (px) ctx.lineTo(px, y)
-          else ctx.moveTo(px, y)
-        }
-        ctx.stroke()
+        path(ys)
       }
       // a quiet hint until the first touch
       if (!touched && !still) {
@@ -122,10 +233,9 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         ctx.textAlign = 'right'
         ctx.font = `500 ${W < 700 ? 11 : 12}px ${mono}`
         ctx.fillStyle = soft
-        ctx.fillText(en ? 'TOUCH THE LINE' : 'SENTUH GARISNYA', W - pad, y0 + Math.min(H * 0.04, 38, room * 0.36) + (W < 700 ? 42 : 30))
+        ctx.fillText(en ? 'PULL THE LINE' : 'TARIK GARISNYA', W - pad, y0 + Math.min(H * 0.04, 38, room * 0.36) + (W < 700 ? 42 : 30))
       }
       ctx.globalAlpha = 1
-      hit *= 0.965
     }
 
     const frame = () => {
@@ -176,9 +286,14 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     frame()
     return () => {
       io.disconnect(); ro.disconnect(); cancelAnimationFrame(raf)
+      stage.removeEventListener('pointerdown', onDown)
       stage.removeEventListener('pointermove', onMove)
-      stage.removeEventListener('touchstart', onTouch)
-      stage.removeEventListener('touchmove', onTouch)
+      stage.removeEventListener('pointerup', onUp)
+      stage.removeEventListener('pointercancel', onUp)
+      stage.removeEventListener('touchstart', onTouchStart)
+      stage.removeEventListener('touchmove', onTouchMove)
+      stage.removeEventListener('touchend', drop)
+      stage.removeEventListener('touchcancel', drop)
     }
   }, [n])
 
