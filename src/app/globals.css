@@ -970,34 +970,37 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .admin .debt-month ul { display: grid; padding: 0 0 0.8rem; }
 .admin .debt-month li { display: grid; grid-template-columns: 3.5rem 1fr auto; gap: 0.75rem; padding: 0.3rem 0; font-size: 0.92rem; }
 
-/* Live sites: a two-column grid of cards; the mark fills orange, the arrow turns, a small LED says it is online */
-.v2 .live-grid { list-style: none; margin: 3rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.v2 .live-card { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 1.25rem; height: 100%; padding: 1.4rem 1.4rem 1.2rem; border: 1px solid var(--line); border-radius: 1.3rem; background: color-mix(in srgb, var(--fg) 2.5%, transparent); overflow: hidden; isolation: isolate; transition: border-color 350ms, background 350ms, translate 500ms cubic-bezier(.16, 1, .3, 1); }
-.v2 .live-card::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--orange) 10%, transparent), transparent 60%); opacity: 0; transition: opacity 400ms; }
-.v2 .live-card:hover, .v2 .live-card:focus-visible { border-color: var(--orange); translate: 0 -3px; }
-.v2 .live-card:hover::before, .v2 .live-card:focus-visible::before { opacity: 1; }
-.v2 .live-icon { display: grid; place-items: center; width: 3.4rem; aspect-ratio: 1; border-radius: 1rem; border: 1px solid var(--line); background: var(--bg); color: var(--fg); transition: background 350ms, color 350ms, border-color 350ms, rotate 500ms cubic-bezier(.16, 1, .3, 1); }
-.v2 .live-icon svg { width: 1.6rem; height: 1.6rem; }
-.v2 .live-card:hover .live-icon { background: var(--orange); border-color: var(--orange); color: #fff; rotate: -6deg; }
-.v2 .live-body { display: grid; gap: 0.55rem; min-width: 0; }
-.v2 .live-top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.v2 .live-name { font-size: clamp(1.35rem, 2vw, 1.75rem); font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
-.v2 .live-num { font-family: var(--font-plex-mono), monospace; font-size: 0.72rem; color: var(--soft); font-variant-numeric: tabular-nums; }
-.v2 .live-desc { color: var(--soft); line-height: 1.45; max-width: 46ch; }
-.v2 .live-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.5rem; padding-top: 0.8rem; border-top: 1px dashed var(--line); }
-.v2 .live-host { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-plex-mono), monospace; font-size: 0.74rem; color: var(--soft); }
-.v2 .live-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 0 rgb(34 197 94 / 0.5); animation: live-ping 2s ease-out infinite; }
-@keyframes live-ping { 0% { box-shadow: 0 0 0 0 rgb(34 197 94 / 0.55); } 100% { box-shadow: 0 0 0 8px rgb(34 197 94 / 0); } }
-.v2 .live-open { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; font-weight: 500; transition: color 300ms; }
-.v2 .live-card:hover .live-open { color: var(--orange); }
-.v2 .live-arrow { display: inline-block; transition: rotate 450ms cubic-bezier(.16, 1, .3, 1); }
-.v2 .live-card:hover .live-arrow { rotate: 45deg; }
-@media (max-width: 760px) {
-  .v2 .live-grid { grid-template-columns: 1fr; margin-top: 2rem; }
-  .v2 .live-card { gap: 1rem; padding: 1.15rem; }
-  .v2 .live-icon { width: 2.9rem; border-radius: 0.85rem; }
+/* Live sites: a shelf of apps. Each card leads with the app's own icon; on hover the icon lifts and its own colours
+   bleed into the card from a blurred copy behind it. Three across on a laptop, two across and compact on a phone. */
+.v2 .live-grid { list-style: none; margin: 3rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+.v2 .live-card { position: relative; display: flex; flex-direction: column; height: 100%; padding: 1.25rem 1.25rem 1.1rem; border: 1px solid var(--line); border-radius: 1.4rem; background: color-mix(in srgb, var(--fg) 2.5%, transparent); overflow: hidden; isolation: isolate; transition: border-color 400ms, translate 600ms cubic-bezier(.16, 1, .3, 1); }
+.v2 .live-glow { position: absolute; z-index: -1; left: -10%; top: -30%; width: 75%; aspect-ratio: 1; filter: blur(46px) saturate(1.6); opacity: 0; scale: 0.6; transition: opacity 600ms, scale 900ms cubic-bezier(.16, 1, .3, 1); pointer-events: none; }
+.v2 .live-card:hover, .v2 .live-card:focus-visible { border-color: color-mix(in srgb, var(--fg) 22%, transparent); translate: 0 -4px; }
+.v2 .live-card:hover .live-glow, .v2 .live-card:focus-visible .live-glow { opacity: 0.32; scale: 1; }
+.v2 .live-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1.6rem; }
+.v2 .live-icon { display: block; width: 3.6rem; height: 3.6rem; border-radius: 0.95rem; box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 10%, transparent), 0 10px 24px -14px rgb(0 0 0 / 0.55); transition: translate 600ms cubic-bezier(.16, 1, .3, 1), rotate 600ms cubic-bezier(.16, 1, .3, 1), box-shadow 600ms; }
+.v2 .live-card:hover .live-icon { translate: 0 -3px; rotate: -5deg; box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 10%, transparent), 0 18px 30px -14px rgb(0 0 0 / 0.6); }
+.v2 .live-arrow { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--line); font-size: 0.85rem; color: var(--soft); transition: background 350ms, color 350ms, border-color 350ms, rotate 500ms cubic-bezier(.16, 1, .3, 1); }
+.v2 .live-card:hover .live-arrow { background: var(--fg); border-color: var(--fg); color: var(--bg); rotate: 45deg; }
+.v2 .live-name { font-size: clamp(1.2rem, 1.6vw, 1.45rem); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
+.v2 .live-tag { display: none; }
+.v2 .live-desc { margin-top: 0.45rem; color: var(--soft); font-size: 0.92rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.v2 .live-host { display: flex; align-items: center; gap: 0.5rem; min-width: 0; margin-top: auto; padding-top: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-plex-mono), monospace; font-size: 0.7rem; color: var(--soft); }
+.v2 .live-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 0 rgb(34 197 94 / 0.5); animation: live-ping 2s ease-out infinite; }
+@keyframes live-ping { 0% { box-shadow: 0 0 0 0 rgb(34 197 94 / 0.55); } 100% { box-shadow: 0 0 0 7px rgb(34 197 94 / 0); } }
+@media (max-width: 980px) { .v2 .live-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .v2 .live-grid { margin-top: 1.6rem; gap: 0.6rem; }
+  .v2 .live-card { padding: 0.9rem 0.9rem 0.85rem; border-radius: 1.1rem; }
+  .v2 .live-head { margin-bottom: 0.85rem; }
+  .v2 .live-icon { width: 2.6rem; height: 2.6rem; border-radius: 0.7rem; }
+  .v2 .live-arrow { width: 1.6rem; height: 1.6rem; font-size: 0.72rem; }
+  .v2 .live-name { font-size: 1rem; }
+  .v2 .live-desc, .v2 .live-host { display: none; }
+  .v2 .live-tag { display: block; margin-top: 0.3rem; color: var(--soft); font-size: 0.78rem; line-height: 1.35; }
+  .v2 .live-glow { opacity: 0.18; scale: 1; filter: blur(34px) saturate(1.5); }
 }
-@media (prefers-reduced-motion: reduce) { .v2 .live-dot { animation: none; } .v2 .live-card:hover { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .v2 .live-dot { animation: none; } .v2 .live-card:hover, .v2 .live-card:hover .live-icon { translate: 0 0; rotate: 0deg; } }
 
 
 

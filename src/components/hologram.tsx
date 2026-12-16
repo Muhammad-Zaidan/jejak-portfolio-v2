@@ -22,7 +22,6 @@ export function Hologram({ hint }: { hint: string }) {
 
       const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
       const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)) // the canvas fills the hero; 1.5x keeps it at full frame rate on laptops
       const canvas = renderer.domElement
       canvas.className = 'hologram-canvas'
       el.prepend(canvas)
@@ -100,7 +99,7 @@ export function Hologram({ hint }: { hint: string }) {
             uniform sampler2D uPhoto, uTrail; uniform vec2 uRes; uniform float uTime; uniform vec3 uHolo, uBg;
             varying vec2 vUv; varying vec3 vPos;
             void main() {
-              vec4 c = texture2D(uPhoto, vUv);
+              vec4 c = texture2D(uPhoto, vUv, -0.7); // lean to the sharper mip level; the photo is shown smaller than its source
               float alpha = c.a * smoothstep(0.0, 0.14, vUv.y); // the body fades out at the bottom edge
               if (alpha < 0.02) discard;
               vec3 n = vec3(0.0, 0.0, 1.0);
@@ -166,6 +165,9 @@ export function Hologram({ hint }: { hint: string }) {
 
       const size = () => {
         const { width, height } = el.getBoundingClientRect()
+        // Draw at the screen's real pixel density, so the photo isn't drawn small and then blown up (that is what made it
+        // soft on phones). Big screens are held to about six million pixels so they keep their frame rate.
+        renderer.setPixelRatio(Math.max(1, Math.min(devicePixelRatio, 3, Math.sqrt(6e6 / Math.max(1, width * height)))))
         renderer.setSize(width, height, false)
         const pr = renderer.getPixelRatio()
         u.uRes.value.set(width * pr, height * pr)
