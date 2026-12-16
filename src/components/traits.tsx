@@ -262,7 +262,8 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       if (C > 0.02) ctx.translate((rnd(seed + 21) - 0.5) * 48 * C, (rnd(seed + 23) - 0.5) * 36 * C)
       // scope persistence: a few earlier frames of the response, fading
       if (tick++ % 3 === 0) {
-        if (E > 0.6 || C > 0.03) ghosts.push(ys.slice())
+        // a cursor resting on the line leaves it bent but clean: trails only while it shakes or springs back
+        if (C > 0.03 || (E > 0.6 && !bumps.some(b => b.held))) ghosts.push(ys.slice())
         else ghosts.shift()
         if (ghosts.length > 6) ghosts.shift()
       }
