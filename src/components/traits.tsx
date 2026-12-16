@@ -168,28 +168,30 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       const amp = Math.min(H * 0.04, 38, room * 0.36) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick * 0.5)
       const step = 3, m = Math.floor(W / step) + 1
       const set = new Float32Array(m), ys = new Float32Array(m)
-      // the disturbance is chaos: a smooth shake, white noise and sharp spikes ride on every push, all scaled by how
-      // hard and how fast it is being pushed, so they vanish together with it as the loop pulls the line back
-      const seed = (tick * 7.31) % 9973
+      // the disturbance is chaos in height, not in pitch: a few dozen points along the line each jump to a random
+      // height, far above the heading and far below the text, and change every few frames. The size rides on how hard
+      // and how fast the line is pushed, so it all falls away together with the push as the loop pulls it back.
+      const seed = (Math.floor(tick / 3) * 7.31) % 9973
+      const big = Math.min(H * 0.34, 320), knot = 22
       let C = 0
       const cs = bumps.map((q) => { const c = Math.min(1, Math.abs(q.a) / 25 + Math.abs(q.v) / 600); C = Math.max(C, c); return c })
+      const spike = (K: number, qi: number) => { const r = rnd(K * 1.7 + seed + qi * 31) * 2 - 1; return Math.sign(r) * Math.abs(r) ** 0.6 }
       for (let k = 0; k < m; k++) {
         const px = k * step, x = px / W
         set[k] = y0 - (a(x, t, told[i]) * (1 - f) + b(x, t, told[j]) * f) * amp
         let o = 0
         bumps.forEach((q, qi) => {
           const c = cs[qi], A = Math.abs(q.a), w = 56 + 0.4 * A, d = px - q.x
-          const env = Math.exp(-((d / (w * 2.6)) ** 2))
           o += q.a * Math.exp(-((d / w) ** 2))
           if (c < 0.01) return
-          o += c * env * (1.1 * A * jitter(x * 2.6, now / 1400 + q.x) + (0.6 * A + 18 * c) * (rnd(k * 1.7 + seed + qi) * 2 - 1))
-          const r = rnd(k * 3.1 + seed * 1.3 + qi)
-          if (r > 0.93) o += c * env * (1.8 * A + 40 * c) * (r > 0.965 ? 1 : -1)
+          const env = Math.exp(-((d / (w * 3)) ** 2))
+          const K = Math.floor(px / knot), u = px / knot - K
+          o += c ** 1.5 * env * big * (spike(K, qi) * (1 - u) + spike(K + 1, qi) * u)
         })
         ys[k] = set[k] + o
       }
       // glitch: now and then a slice of the line jumps sideways off the rest, like a scope losing its trigger
-      if (C > 0.25 && bumps.length) for (let g = 0; g < 2; g++) {
+      if (C > 0.25 && bumps.length) for (let g = 0; g < 1; g++) {
         if (rnd(seed + 11 * g) > 0.45 * C) continue
         const q = bumps[bumps.length - 1]
         const from = Math.floor((q.x + (rnd(seed + 3 + g) - 0.5) * 420) / step)
