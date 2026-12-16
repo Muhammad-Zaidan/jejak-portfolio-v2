@@ -36,7 +36,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0, seen = false, smooth = -1, shown = -1, W = 0, H = 0, color = '#ff3b30'
     // where the scope line sits in each scene: in the gap under that scene's word (layout only, transforms ignored)
-    let rows: number[] = []
+    let rows: number[] = [], room = 60
 
     const resize = () => {
       const dpr = Math.min(2, devicePixelRatio)
@@ -44,7 +44,8 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       cv.width = W * dpr; cv.height = H * dpr
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       color = getComputedStyle(stage).getPropertyValue('--orange').trim() || color
-      rows = heads.map((h) => h.offsetTop + h.offsetHeight + parseFloat(getComputedStyle(h.parentElement!).rowGap || '0') / 2)
+      room = parseFloat(getComputedStyle(heads[0].parentElement!).rowGap || '0') || room
+      rows = heads.map((h) => h.offsetTop + h.offsetHeight + room / 2)
     }
     const ro = new ResizeObserver(resize)
     ro.observe(stage)
@@ -56,7 +57,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       const a = waves[i % waves.length], b = waves[j % waves.length]
       const y0 = rows[i] + (rows[j] - rows[i]) * f
       // the trace dips while one value hands over to the next, and breathes a little with the scroll's speed
-      const amp = Math.min(H * 0.035, 30) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick)
+      const amp = Math.min(H * 0.035, 30, room * 0.28) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick * 0.5)
       const fade = ctx.createLinearGradient(0, 0, W, 0)
       fade.addColorStop(0, 'transparent'); fade.addColorStop(0.12, color); fade.addColorStop(0.88, color); fade.addColorStop(1, 'transparent')
       ctx.strokeStyle = fade
