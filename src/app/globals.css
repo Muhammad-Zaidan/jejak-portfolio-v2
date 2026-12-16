@@ -1235,6 +1235,7 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
   .v2 .rung-text { margin-top: 0.35rem; }
   .v2 .pcb-silk { margin-top: 0.4rem; font-size: 0.5rem; }
   .v2 .pcb-led { display: none; }
+  .v2 .pcb-traces path { opacity: 0.45; }
   .v2 .pcb-text { margin-top: 0.3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
