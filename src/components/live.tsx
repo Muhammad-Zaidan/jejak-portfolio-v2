@@ -8,7 +8,7 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').re
 
 const hint = { id: 'Ketuk lagi untuk membuka', en: 'Tap again to open' }
 
-// Preview only: ?gaya=osilo | rung | pcb tries the other ways of bringing up a description; the default stays ketik.
+// The site shows rung (a ladder rung that closes and lights its coil). ?gaya=osilo | pcb | ketik still shows the others.
 type Style = 'ketik' | 'osilo' | 'rung' | 'pcb'
 const STYLES: Style[] = ['ketik', 'osilo', 'rung', 'pcb']
 
@@ -119,7 +119,7 @@ export function Live({ lang, open, sites }: { lang: Locale; open: string; sites:
   const [hover, setHover] = useState<number | null>(null)
   const [shown, setShown] = useState<number | null>(null)
   const grid = useRef<HTMLUListElement>(null)
-  const [style, setStyle] = useState<Style>('ketik')
+  const [style, setStyle] = useState<Style>('rung')
   useEffect(() => {
     const g = new URLSearchParams(location.search).get('gaya') as Style | null
     if (g && STYLES.includes(g)) setStyle(g)
