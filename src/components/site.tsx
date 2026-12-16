@@ -7,37 +7,34 @@ import { Cover } from './cover'
 import { LangSwitch } from './lang-switch'
 import { ThemeToggle } from './theme'
 import { Logo, LogoMark } from './logo'
+import { HeaderScroll, NavIndex, NavNow } from './nav'
 
 export const pad = 'px-5 sm:px-10'
 export const wrap = `mx-auto w-full max-w-[1440px] ${pad}`
 
-/** Shared header. On the home page it floats over the hero (see `.home` in globals.css). */
+/** Shared header: the mark, where you are, and an index that opens over the page. On the home page it floats over
+ * the hero (see `.home` in globals.css); everywhere it slips away while you read down and comes back on the way up. */
 export function Header({ lang, name }: { lang: Locale; name: string }) {
   const t = dict[lang]
   const links = [['projects', t.nav.projects], ['writing', t.nav.writing], ['about', t.nav.about], ['contact', t.nav.contact]] as const
   return (
-    <header className={`site-header ${pad} z-30 flex items-center justify-between gap-6 py-6`}>
-      <Link href={`/${lang}`} className="flex items-center">
-        <Logo className="h-7 sm:h-8" />
+    <header className={`site-header ${pad}`}>
+      <Link href={`/${lang}`} className="site-header-mark">
+        <Logo className="h-6 sm:h-7" />
         <span className="sr-only">{name}</span>
       </Link>
-      <nav aria-label="Utama" className="flex items-center gap-5 sm:gap-8 text-[0.95rem]">
-        {links.map(([href, label]) => (
-          <Link key={href} className="link hidden sm:inline" href={`/${lang}/${href}`}>{label}</Link>
-        ))}
+      <Suspense fallback={<span className="nav-now" />}>
+        <NavNow lang={lang} items={links} home={t.nav.home} />
+      </Suspense>
+      <nav aria-label={lang === 'id' ? 'Utama' : 'Main'} className="site-header-tools">
         <Suspense fallback={<span>{lang.toUpperCase()}</span>}>
-          <LangSwitch lang={lang} />
-          <ThemeToggle />
+          <span className="site-header-quiet">
+            <LangSwitch lang={lang} />
+            <ThemeToggle />
+          </span>
+          <NavIndex lang={lang} items={links} home={t.nav.home} />
+          <HeaderScroll />
         </Suspense>
-        {/* phones: the same links in a menu that opens without JavaScript */}
-        <details className="mobile-menu sm:hidden">
-          <summary>Menu</summary>
-          <div className="mobile-menu-panel">
-            {links.map(([href, label]) => (
-              <Link key={href} href={`/${lang}/${href}`} className="display-font text-4xl">{label}</Link>
-            ))}
-          </div>
-        </details>
       </nav>
     </header>
   )

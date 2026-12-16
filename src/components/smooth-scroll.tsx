@@ -11,8 +11,14 @@ export function SmoothScroll() {
     const go = () => lenis.start()
     if (document.documentElement.dataset.intro) lenis.stop()
     window.addEventListener('intro:end', go)
+    // the site index holds the page still while it is open
+    const stop = () => lenis.stop()
+    window.addEventListener('scroll:lock', stop)
+    window.addEventListener('scroll:unlock', go)
     return () => {
       window.removeEventListener('intro:end', go)
+      window.removeEventListener('scroll:lock', stop)
+      window.removeEventListener('scroll:unlock', go)
       lenis.destroy()
     }
   }, [])
