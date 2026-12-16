@@ -1019,19 +1019,21 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 /* each letter slides through the mask: in from below, out through the top, a beat apart */
 .v2 .val-mask > span { display: inline-block; will-change: transform; transform: translate3d(0, calc(clamp(-1, min(0, var(--d, 0)) * (1 + var(--i) * 0.07) + max(0, var(--d, 0)) * (1 + var(--j) * 0.07), 1) * -130%), 0); }
 .v2 .val-dot { color: var(--orange); }
-.v2 .val-foot { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(2rem, 6vw, 7rem); align-items: start; max-width: 84rem; will-change: transform, opacity; transform: translate3d(0, calc(var(--d, 0) * -7vh), 0); opacity: clamp(0, calc(1 - max(var(--d, 0), -1 * var(--d, 0)) * 2.4), 1); }
+.v2 .val-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(2rem, 6vw, 7rem); align-items: start; max-width: 84rem; will-change: transform, opacity; transform: translate3d(0, calc(var(--d, 0) * -7vh), 0); opacity: clamp(0, calc(1 - max(var(--d, 0), -1 * var(--d, 0)) * 2.4), 1); }
 /* the line in two voices: a firm sans, with its key words turning into the serif italic in red */
 .v2 .val-line { margin: 0; max-width: 17ch; font-family: var(--font-geist), sans-serif; font-weight: 500; font-size: clamp(1.75rem, 3.4vw, 3.3rem); line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
 .v2 .val-key { font-family: var(--font-newsreader), Georgia, serif; font-style: italic; font-weight: 400; font-size: 1.12em; letter-spacing: -0.02em; color: var(--orange); }
 /* the line lights up word by word as you read down */
 .v2 .val-line span { opacity: clamp(0.16, calc(var(--read, 0) * (var(--wn, 8) + 2) - var(--w, 0)), 1); }
 /* the story reads like a log entry: a time stamp, what happened, and the moments that matter picked out */
-.v2 .val-note { justify-self: end; max-width: 27rem; margin-top: 0.35rem; padding-left: 1.4rem; border-left: 1px solid var(--line); opacity: var(--note, 0); transform: translate3d(0, calc((1 - var(--note, 0)) * 1.25rem), 0); }
+.v2 .val-note { justify-self: end; max-width: 36rem; margin-top: 0.35rem; padding-left: 1.4rem; border-left: 1px solid var(--line); opacity: var(--note, 0); transform: translate3d(0, calc((1 - var(--note, 0)) * 1.25rem), 0); }
 .v2 .val-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.35rem 0.9rem; margin: 0 0 0.9rem; font-family: var(--font-plex-mono), monospace; }
 .v2 .val-time { font-size: clamp(1.4rem, 2vw, 1.9rem); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--orange); line-height: 1; }
 .v2 .val-tag { font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
-.v2 .val-story { margin: 0; font-family: var(--font-newsreader), serif; font-size: clamp(1.05rem, 1.25vw, 1.2rem); line-height: 1.5; color: var(--soft); }
-.v2 .val-story em { font-style: italic; color: var(--fg); }
+/* the story is set as reading type and lights up word by word; its key moments are underlined in red as they light */
+.v2 .val-story { margin: 0; font-family: var(--font-newsreader), Georgia, serif; font-size: clamp(1.25rem, 1.65vw, 1.7rem); line-height: 1.38; letter-spacing: -0.008em; color: var(--fg); text-wrap: pretty; }
+.v2 .val-story > * { --lit: clamp(0, calc(var(--tell, 1) * (var(--sn, 30) + 6) - var(--s, 0)), 1); opacity: max(0.14, var(--lit)); }
+.v2 .val-story em { font-style: italic; background: linear-gradient(var(--orange), var(--orange)) no-repeat 0 94% / calc(var(--lit) * 100%) 0.09em; }
 
 @media (max-width: 760px) {
   .v2 .vals-top { padding-top: 1.25rem; }
@@ -1041,7 +1043,7 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
   .v2 .val-foot { grid-template-columns: 1fr; gap: 1.5rem; }
   .v2 .val-line { font-size: clamp(1.6rem, 7.4vw, 2.1rem); }
   .v2 .val-note { justify-self: start; padding-left: 1rem; }
-  .v2 .val-story { font-size: 1rem; }
+  .v2 .val-story { font-size: 1.15rem; line-height: 1.42; }
 }
 /* less motion: the values crossfade in place instead of travelling */
 @media (prefers-reduced-motion: reduce) {

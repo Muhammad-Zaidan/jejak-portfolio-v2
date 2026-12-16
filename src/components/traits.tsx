@@ -98,11 +98,18 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         // last one has no hold after it, so it finishes just before it lands.
         const last = k === n - 1
         let read = ease((smooth - k + 0.35) / (last ? 0.3 : 0.55))
-        let note = ease((smooth - k + (last ? 0.3 : 0.1)) / (last ? 0.25 : 0.35))
-        if (k === 0) { read = Math.max(read, ease((entry - 0.35) / 0.45)); note = Math.max(note, ease((entry - 0.55) / 0.4)) }
+        let note = ease((smooth - k + (last ? 0.3 : 0.15)) / (last ? 0.15 : 0.2))
+        // the story is the part to linger on: it lights up word by word through the value's hold
+        let tell = ease((smooth - k + (last ? 0.3 : 0.15)) / (last ? 0.3 : 0.5))
+        if (k === 0) {
+          read = Math.max(read, ease((entry - 0.35) / 0.45))
+          note = Math.max(note, ease((entry - 0.5) / 0.3))
+          tell = Math.max(tell, ease((entry - 0.5) / 0.5))
+        }
         s.style.setProperty('--d', d.toFixed(4))
         s.style.setProperty('--read', read.toFixed(4))
         s.style.setProperty('--note', note.toFixed(4))
+        s.style.setProperty('--tell', tell.toFixed(4))
         s.style.visibility = Math.abs(d) >= 1 ? 'hidden' : ''
       })
       // the trace drifts slowly on its own and slides along as you scroll
@@ -161,9 +168,17 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
                       <span className="val-time">{when}</span>
                       {about.length > 0 && <span className="val-tag">{about.join(' · ')}</span>}
                     </p>
-                    <p className="val-story">
-                      {splitMarks(story[1]).map(({ word: w, accent }, j) => accent ? <em key={j}>{w} </em> : `${w} `)}
-                    </p>
+                    {(() => {
+                      const said = splitMarks(story[1])
+                      return (
+                        <p className="val-story" style={{ '--sn': said.length } as CSSProperties}>
+                          {said.map(({ word: w, accent }, j) => {
+                            const st = { '--s': j } as CSSProperties
+                            return accent ? <em key={j} style={st}>{w} </em> : <span key={j} style={st}>{w} </span>
+                          })}
+                        </p>
+                      )
+                    })()}
                   </div>
                 )}
               </div>
