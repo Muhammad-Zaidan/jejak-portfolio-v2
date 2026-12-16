@@ -8,6 +8,8 @@ const ease = (v: number) => { const c = clamp(v); return c * c * c * (c * (c * 6
 
 // Each value's signal on the scope line, and its little story: x 0..1, t a slowly running phase, s how far the story
 // has got (0 the trouble, 1 the value at work). Returns roughly -1..1.
+// a cheap repeatable random number in 0..1
+const rnd = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v) }
 const jitter = (x: number, t: number) =>
   0.5 * Math.sin(Math.PI * 2 * (17 * x - 20 * t)) + 0.3 * Math.sin(Math.PI * 2 * (29 * x + 31 * t)) + 0.2 * Math.sin(Math.PI * 2 * (53 * x - 47 * t))
 const waves: ((x: number, t: number, s: number) => number)[] = [
@@ -166,18 +168,34 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       const amp = Math.min(H * 0.04, 38, room * 0.36) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick * 0.5)
       const step = 3, m = Math.floor(W / step) + 1
       const set = new Float32Array(m), ys = new Float32Array(m)
+      // the disturbance is chaos: a smooth shake, white noise and sharp spikes ride on every push, all scaled by how
+      // hard and how fast it is being pushed, so they vanish together with it as the loop pulls the line back
+      const seed = (tick * 7.31) % 9973
+      let C = 0
+      const cs = bumps.map((q) => { const c = Math.min(1, Math.abs(q.a) / 25 + Math.abs(q.v) / 600); C = Math.max(C, c); return c })
       for (let k = 0; k < m; k++) {
         const px = k * step, x = px / W
         set[k] = y0 - (a(x, t, told[i]) * (1 - f) + b(x, t, told[j]) * f) * amp
         let o = 0
-        for (const q of bumps) {
-          const w = 56 + 0.4 * Math.abs(q.a), d = px - q.x
-          // the disturbance is noisy: a burst of jitter rides on it, as big as the push and as fast as it moves,
-          // and the loop cleans it away together with the push
-          const hiss = Math.min(1, Math.abs(q.a) / 40 + Math.abs(q.v) / 900)
-          o += q.a * Math.exp(-((d / w) ** 2)) + hiss * 0.55 * Math.abs(q.a) * jitter(x * 2.6, now / 2600 + q.x) * Math.exp(-((d / (w * 1.9)) ** 2))
-        }
+        bumps.forEach((q, qi) => {
+          const c = cs[qi], A = Math.abs(q.a), w = 56 + 0.4 * A, d = px - q.x
+          const env = Math.exp(-((d / (w * 2.6)) ** 2))
+          o += q.a * Math.exp(-((d / w) ** 2))
+          if (c < 0.01) return
+          o += c * env * (1.1 * A * jitter(x * 2.6, now / 1400 + q.x) + (0.6 * A + 18 * c) * (rnd(k * 1.7 + seed + qi) * 2 - 1))
+          const r = rnd(k * 3.1 + seed * 1.3 + qi)
+          if (r > 0.93) o += c * env * (1.8 * A + 40 * c) * (r > 0.965 ? 1 : -1)
+        })
         ys[k] = set[k] + o
+      }
+      // glitch: now and then a slice of the line jumps sideways off the rest, like a scope losing its trigger
+      if (C > 0.25 && bumps.length) for (let g = 0; g < 2; g++) {
+        if (rnd(seed + 11 * g) > 0.45 * C) continue
+        const q = bumps[bumps.length - 1]
+        const from = Math.floor((q.x + (rnd(seed + 3 + g) - 0.5) * 420) / step)
+        const len = Math.floor((40 + rnd(seed + 5 + g) * 140) / step)
+        const jump = (rnd(seed + 7 + g) * 2 - 1) * 70 * C
+        for (let k = Math.max(0, from); k < Math.min(m, from + len); k++) ys[k] += jump
       }
       const fade = ctx.createLinearGradient(0, 0, W, 0)
       fade.addColorStop(0, 'transparent'); fade.addColorStop(0.12, color); fade.addColorStop(0.88, color); fade.addColorStop(1, 'transparent')
@@ -190,6 +208,18 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         }
         ctx.stroke()
       }
+      // the setpoint: the value's own shape, dashed and steady, there only while the line is pushed off it
+      if (show > 0.02) {
+        ctx.globalAlpha = 0.55 * show
+        ctx.strokeStyle = soft
+        ctx.lineWidth = 1
+        ctx.setLineDash([3, 5])
+        path(set)
+        ctx.setLineDash([])
+      }
+      // while it is shaken the whole trace shakes with it; the setpoint above stays put
+      ctx.save()
+      if (C > 0.02) ctx.translate((rnd(seed + 21) - 0.5) * 14 * C, (rnd(seed + 23) - 0.5) * 12 * C)
       // scope persistence: a few earlier frames of the response, fading
       if (tick++ % 3 === 0) {
         if (E > 0.6) ghosts.push(ys.slice())
@@ -198,21 +228,27 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       }
       ctx.strokeStyle = fade
       ctx.lineWidth = 1
-      ghosts.forEach((g, k) => { if (g.length === m) { ctx.globalAlpha = 0.04 + 0.035 * k; path(g) } })
-      // the setpoint: the value's own shape, dashed, there only while the line is pushed off it
-      if (show > 0.02) {
-        ctx.globalAlpha = 0.55 * show
-        ctx.strokeStyle = soft
-        ctx.setLineDash([3, 5])
-        path(set)
-        ctx.setLineDash([])
+      ghosts.forEach((g, k) => { if (g.length === m) { ctx.globalAlpha = (0.04 + 0.035 * k) * (1 + C); path(g) } })
+      // colour split: the trace tears into cyan and blue copies that slide off it while it is disturbed
+      if (C > 0.05) {
+        ctx.lineWidth = 1.5
+        for (const [hue, sx, sy] of [['#00d5ff', 1, -1], ['#3b4bff', -1, 1]] as const) {
+          ctx.save()
+          ctx.translate(sx * (2 + rnd(seed + 31) * 6) * C, sy * (1 + rnd(seed + 37) * 4) * C)
+          ctx.globalAlpha = 0.55 * C
+          ctx.strokeStyle = hue
+          path(ys)
+          ctx.restore()
+        }
       }
       ctx.strokeStyle = fade
-      for (const [width, alpha] of [[7, 0.1], [1.5, 0.9]] as const) {
+      const flick = C > 0.05 ? 0.75 + 0.25 * rnd(seed + 41) : 1
+      for (const [width, alpha] of [[7 + 12 * C, 0.1 + 0.12 * C], [1.5 + 2 * C * rnd(seed + 43), 0.9 * flick]] as const) {
         ctx.globalAlpha = alpha
         ctx.lineWidth = width
         path(ys)
       }
+      ctx.restore()
       // a quiet hint until the first touch
       if (!touched && !still) {
         ctx.globalAlpha = 0.9 * (1 - Math.sin(Math.PI * f))
