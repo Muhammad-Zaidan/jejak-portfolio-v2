@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation'
 import { refresh, updateTag } from 'next/cache'
 import { createEvent, deleteEvent, updateEvent } from '@/lib/gcal'
 import { clock, requireOwner, today, type Db } from '@/lib/owner'
-import { copyKeys, sections, type SiteData } from '@/lib/site'
+import { cleanLive, copyKeys, sections, type SiteData } from '@/lib/site'
+import { cleanPdf } from '@/lib/pdf'
 import { createClient } from '@supabase/supabase-js'
 import { sessionDb } from '@/lib/supabase'
 import { deviceName, recordSignIn } from '@/lib/device'
@@ -618,7 +619,14 @@ export async function saveSite(f: FormData) {
     about: String(f.get(`${l}.about`) ?? ''),
   })
   const show = f.getAll('show').map(String)
+  const live = (() => {
+    if (!f.has('live')) return undefined
+    try { return cleanLive(JSON.parse(String(f.get('live')))) ?? undefined } catch { return undefined }
+  })()
+  // settings kept on other pages (the PDF) ride along untouched
+  const { data: prev } = await db.from('site').select('data').eq('id', 1).maybeSingle()
   const data: SiteData = {
+    ...((prev?.data as SiteData) ?? {}),
     name: s(f, 'name'),
     email: /^\S+@\S+\.\S+$/.test(s(f, 'email')) ? s(f, 'email') : '',
     github: url('github'),
@@ -627,12 +635,25 @@ export async function saveSite(f: FormData) {
     whatsapp: url('whatsapp'),
     accent: f.get('accent_default') === 'on' ? '' : s(f, 'accent'),
     hide: sections.map(([id]) => id).filter((id) => !show.includes(id)),
+    live: live ?? (prev?.data as SiteData | undefined)?.live,
     id: copy('id'),
     en: copy('en'),
   }
   check((await db.from('site').upsert({ id: 1, data, updated_at: new Date().toISOString() })).error)
   updateTag('content')
   redirect('/admin/site?saved=1')
+}
+
+/** The job-application PDF: presets, project stories and CV lines, from /admin/pdf. */
+export async function savePdf(f: FormData) {
+  const db = await requireOwner()
+  let pdf
+  try { pdf = cleanPdf(JSON.parse(String(f.get('pdf') ?? '{}'))) } catch { redirect('/admin/pdf?e=1') }
+  const { data: prev } = await db.from('site').select('data').eq('id', 1).maybeSingle()
+  const data: SiteData = { ...((prev?.data as SiteData) ?? {}), pdf }
+  check((await db.from('site').upsert({ id: 1, data, updated_at: new Date().toISOString() })).error)
+  updateTag('content')
+  redirect('/admin/pdf?saved=1')
 }
 
 // ── Messages ────────────────────────────────────────────────────────────

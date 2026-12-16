@@ -3,6 +3,7 @@ import { cacheLife, cacheTag } from 'next/cache'
 import { configured, publicDb } from './supabase'
 import { dict, site, type Locale } from './i18n'
 import { mergeSite, type SiteData } from './site'
+import { cleanPdf } from './pdf'
 import { tagSlug } from './tags'
 export { tagSlug }
 
@@ -132,3 +133,6 @@ async function getSiteData(): Promise<SiteData> {
 
 /** The public site's copy and settings for one language: owner's edits over the defaults. */
 export const getSite = async (lang: Locale) => mergeSite(await getSiteData(), lang, dict[lang], site)
+
+/** The job-application PDF's presets, project stories and CV lines. */
+export const getPdf = async () => cleanPdf((await getSiteData()).pdf)

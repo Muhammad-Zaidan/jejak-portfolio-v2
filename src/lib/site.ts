@@ -1,6 +1,7 @@
 // Site settings edited in /admin/site. Anything left empty there falls back to the defaults in i18n.ts.
 // Pure on purpose (no runtime imports) so the merge rules can be tested directly; loading lives in content.ts.
 import type { dict, site } from './i18n'
+import type { PdfData } from './pdf'
 
 /** Home-page chapters the owner can switch off. */
 export const sections = [
@@ -36,6 +37,7 @@ export type SiteData = {
   accent?: string
   hide?: string[]
   live?: LiveSite[] // absent: the built-in list in live.ts
+  pdf?: PdfData // the job-application PDF, set up in /admin/pdf
   id?: Copy
   en?: Copy
 }
