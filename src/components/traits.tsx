@@ -18,8 +18,7 @@ const waves: ((x: number, t: number) => number)[] = [
  * What I hold to: one value per screen. The stage pins, a single word fills it, and scrolling carries that word up
  * out of view while the next one rises in. Each value holds still for a while before it moves, so it reads as a
  * sequence of calm scenes rather than a feed. Under the word, one plain line lights up as you read; beside it the story
- * is set as a statement in tall condensed capitals, its key moments in serif italic, and each line is pulled out from
- * behind a red bar that sweeps across it. A thin scope trace runs edge to edge under the word and changes shape with each value
+ * rises in line by line, plain and easy to read, with only its key moment in red. A thin scope trace runs edge to edge under the word and changes shape with each value
  * (calm swell, precise square, hungry sawtooth, fun beat) as you scroll. Every move follows the inertial page scroll.
  */
 export function Traits({ words, stories, label }: { words: [string, string][]; stories: [string, string][]; hints?: string[]; label: string }) {
@@ -48,31 +47,19 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       room = parseFloat(getComputedStyle(heads[0].parentElement!).rowGap || '0') || room
       rows = heads.map((h) => h.offsetTop + h.offsetHeight + room / 2)
     }
-    // Find each story's lines as laid out: a word's line, and its span along that line from 0 to 1 (up to where the
-    // next word starts, so the bar runs on through the space). CSS turns these and --tell into the sweeping bars.
+    // Find each story's lines as laid out, so CSS can bring them in one line after another with --tell.
     const said = [...el.querySelectorAll<HTMLElement>('.val-story')]
     const lines = () => {
       for (const p of said) {
         const ws = [...p.querySelectorAll<HTMLElement>('.vs-w')]
         if (!ws.length) continue
-        const left = p.getBoundingClientRect().left
-        const rs = ws.map((w) => w.getBoundingClientRect())
-        const at: number[] = [], ends: number[] = []
         let li = -1, top = -Infinity
-        rs.forEach((r, k) => {
+        for (const w of ws) {
+          const r = w.getBoundingClientRect()
           if (Math.abs(r.top - top) > r.height * 0.5) { li++; top = r.top }
-          at[k] = li
-          ends[li] = Math.max(ends[li] ?? 0, r.right - left)
-        })
-        ws.forEach((w, k) => {
-          const len = ends[at[k]] || 1
-          const x1 = at[k + 1] === at[k] ? (rs[k + 1].left - left) / len : 1
-          w.style.setProperty('--li', String(at[k]))
-          w.style.setProperty('--x0', ((rs[k].left - left) / len).toFixed(4))
-          w.style.setProperty('--x1', Math.max(x1, (rs[k].right - left) / len, 0.0001).toFixed(4))
-        })
-        // lines start a little under half a line apart, so the next bar is already on its way as one leaves
-        p.style.setProperty('--tot', (li * 0.45 + 1).toFixed(3))
+          w.style.setProperty('--li', String(li))
+        }
+        p.style.setProperty('--tot', String(li + 1))
       }
     }
     const ro = new ResizeObserver(() => { resize(); lines() })
@@ -174,8 +161,6 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         {words.map(([word, line], k) => {
           const story = stories[k]
           const parts = splitMarks(line)
-          // "02.14 · production server down": the time is the stamp, the rest its caption
-          const [when, ...about] = (story?.[0] ?? '').split(' · ')
           return (
             <article key={word} className="val" aria-hidden={k !== active}>
               <h3 className="val-word">
@@ -192,28 +177,12 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
                 </p>
                 {story && (
                   <div className="val-note">
-                    <p className="val-when">
-                      <span className="val-time">{when}</span>
-                      {about.length > 0 && <span className="val-tag">{about.join(' · ')}</span>}
+                    <p className="val-story">
+                      {splitMarks(story[1]).map(({ word: w, accent }, j) => {
+                        const Text = accent ? 'em' : 'span'
+                        return <Text key={j} className="vs-w" style={{ '--li': 0 } as CSSProperties}>{w} </Text>
+                      })}
                     </p>
-                    {(() => {
-                      const said = splitMarks(story[1])
-                      // a statement: each word carries its line and where it sits on that line (filled in once laid out),
-                      // so one bar per line can sweep across and pull the words out from behind it
-                      return (
-                        <p className="val-story">
-                          {said.map(({ word: w, accent }, j) => {
-                            const Text = accent ? 'em' : 'span'
-                            return (
-                              <span key={j} className="vs-w" style={{ '--li': 0, '--x0': 0, '--x1': 1 } as CSSProperties}>
-                                <Text className="vs-t">{w} </Text>
-                                <i className="vs-b" aria-hidden />
-                              </span>
-                            )
-                          })}
-                        </p>
-                      )
-                    })()}
                   </div>
                 )}
               </div>
