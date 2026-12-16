@@ -102,7 +102,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       ctx.textAlign = 'right'
       ctx.textBaseline = 'alphabetic'
       ctx.font = `500 ${W < 700 ? 11 : 12}px ${mono}`
-      const ty = y0 + Math.min(H * 0.04, 38, room * 0.36) + (W < 700 ? 22 : 30)
+      const ty = y0 + Math.min(H * 0.04, 38, room * 0.36) + (W < 700 ? 42 : 30)
       ctx.fillStyle = color
       ctx.fillText(value, W - pad, ty)
       ctx.fillStyle = soft
