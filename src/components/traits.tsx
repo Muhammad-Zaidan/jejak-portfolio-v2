@@ -36,9 +36,13 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       stage.style.setProperty('--prog', (smooth / Math.max(1, n - 1)).toFixed(4))
       scenes.forEach((s, k) => {
         const d = clamp(pos - k, -1, 1)
+        // the line reads in as the value arrives and finishes during its hold; the last one has no hold, so it
+        // finishes as it lands. The story follows a beat behind.
+        const last = k === n - 1
         s.style.setProperty('--d', d.toFixed(4))
-        s.style.setProperty('--read', ease((smooth - k + 0.25) / 0.55).toFixed(4))
-        s.style.setProperty('--note', ease((smooth - k + 0.05) / 0.35).toFixed(4))
+        s.style.setProperty('--read', ease((smooth - k + 0.35) / (last ? 0.35 : 0.55)).toFixed(4))
+        s.style.setProperty('--note', ease((smooth - k + 0.1) / (last ? 0.1 : 0.35)).toFixed(4))
+        s.style.visibility = Math.abs(d) >= 1 ? 'hidden' : ''
       })
       const a = Math.round(pos)
       if (a !== shown) setActive((shown = a))

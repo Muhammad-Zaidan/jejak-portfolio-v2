@@ -1016,7 +1016,7 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .v2 .val-word { margin: 0; font-family: var(--font-geist), sans-serif; font-weight: 600; font-size: clamp(4.5rem, 19vw, 21rem); line-height: 0.86; letter-spacing: -0.055em; color: var(--fg); }
 .v2 .val-mask { display: inline-block; overflow: hidden; padding: 0.04em 0.08em 0.1em 0; margin-bottom: -0.1em; white-space: nowrap; vertical-align: bottom; }
 /* each letter slides through the mask: in from below, out through the top, a beat apart */
-.v2 .val-mask > span { display: inline-block; will-change: transform; transform: translate3d(0, calc(clamp(-1, min(0, var(--d, 0)) * (1 + var(--i) * 0.07) + max(0, var(--d, 0)) * (1 + var(--j) * 0.07), 1) * -108%), 0); }
+.v2 .val-mask > span { display: inline-block; will-change: transform; transform: translate3d(0, calc(clamp(-1, min(0, var(--d, 0)) * (1 + var(--i) * 0.07) + max(0, var(--d, 0)) * (1 + var(--j) * 0.07), 1) * -130%), 0); }
 .v2 .val-dot { color: var(--orange); }
 .v2 .val-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: start; max-width: 76rem; will-change: transform, opacity; transform: translate3d(0, calc(var(--d, 0) * -7vh), 0); opacity: clamp(0, calc(1 - max(var(--d, 0), -1 * var(--d, 0)) * 2.4), 1); }
 .v2 .val-line { margin: 0; max-width: 22ch; font-family: var(--font-geist), sans-serif; font-size: clamp(1.3rem, 2.1vw, 1.9rem); line-height: 1.25; letter-spacing: -0.015em; }
