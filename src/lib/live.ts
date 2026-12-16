@@ -85,5 +85,14 @@ export const defaultLive: LiveSite[] = [
       id: 'Pelajari format dari satu dokumen contoh, lalu cetak ulang tulisanmu persis seperti itu. Tanpa AI, gratis.',
       en: 'Learn the format from one sample document, then reprint your writing to match it exactly. No AI, free.',
     },
+  },  {
+    name: 'KOMPAK Manual',
+    url: 'https://kompak-manual.vercel.app',
+    icon: '/live/kompak.png',
+    tag: { id: 'Manual SCADA pengolahan limbah', en: 'Wastewater SCADA manual' },
+    desc: {
+      id: 'Buku manual SCADA pengolahan air limbah dari tim KOMPAK Polban: 10 bab, pencarian, dua bahasa, dan mode gelap.',
+      en: 'The user manual for the KOMPAK team’s wastewater SCADA at Polban: 10 chapters, search, two languages and dark mode.',
+    },
   },
 ]
