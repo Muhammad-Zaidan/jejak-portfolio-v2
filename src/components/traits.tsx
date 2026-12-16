@@ -10,6 +10,13 @@ const ease = (v: number) => { const c = clamp(v); return c * c * c * (c * (c * 6
 // has got (0 the trouble, 1 the value at work). Returns roughly -1..1.
 const jitter = (x: number, t: number) =>
   0.5 * Math.sin(Math.PI * 2 * (17 * x - 20 * t)) + 0.3 * Math.sin(Math.PI * 2 * (29 * x + 31 * t)) + 0.2 * Math.sin(Math.PI * 2 * (53 * x - 47 * t))
+// a scope-style readout per value, following how far its story has got (s 0..1)
+const reads: ((s: number) => [string, string])[] = [
+  (s) => ['NOISE', `${Math.round(92 - 90 * s)}%`],
+  (s) => ['ERROR', `±${(0.01 + 0.83 * (1 - s)).toFixed(2)} mm`],
+  (s) => ['FREQ', `${(1 + 3 * s).toFixed(1)} Hz`],
+  (s) => ['AMP', `${Math.round(6 + 94 * s)}%`],
+]
 const waves: ((x: number, t: number, s: number) => number)[] = [
   // calm: a panicking, jagged signal settles into one slow, low swell
   (x, t, s) => s * 0.55 * Math.sin(Math.PI * 2 * (1.1 * x - t)) + (1 - s) * 0.95 * jitter(x, t),
@@ -44,7 +51,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0, seen = false, smooth = -1, shown = -1, W = 0, H = 0, color = '#ff3b30'
     // where the scope line sits in each scene: in the gap under that scene's word (layout only, transforms ignored)
-    let rows: number[] = [], room = 60
+    let rows: number[] = [], room = 60, pad = 20, soft = '#6a6863', mono = 'monospace'
 
     const resize = () => {
       const dpr = Math.min(2, devicePixelRatio)
@@ -54,6 +61,10 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       color = getComputedStyle(stage).getPropertyValue('--orange').trim() || color
       room = parseFloat(getComputedStyle(heads[0].parentElement!).rowGap || '0') || room
       rows = heads.map((h) => h.offsetTop + h.offsetHeight + room / 2)
+      const cs = getComputedStyle(stage)
+      soft = cs.getPropertyValue('--soft').trim() || soft
+      mono = cs.getPropertyValue('--font-plex-mono').trim() || mono
+      pad = parseFloat(getComputedStyle(el.querySelector('.vals-top')!).paddingLeft) || pad
     }
     // how far each value's story has got, read by the trace
     const told = scenes.map(() => 1)
@@ -84,6 +95,18 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         }
         ctx.stroke()
       }
+      // the readout: one small figure at the right end of the trace, counting as the story resolves
+      const cur = f < 0.5 ? i : j
+      const [name, value] = reads[cur % reads.length](told[cur])
+      ctx.globalAlpha = 1 - Math.sin(Math.PI * f)
+      ctx.textAlign = 'right'
+      ctx.textBaseline = 'alphabetic'
+      ctx.font = `500 ${W < 700 ? 11 : 12}px ${mono}`
+      const ty = y0 - Math.min(H * 0.04, 38, room * 0.36) - (W < 700 ? 16 : 22)
+      ctx.fillStyle = color
+      ctx.fillText(value, W - pad, ty)
+      ctx.fillStyle = soft
+      ctx.fillText(`${name}  `, W - pad - ctx.measureText(value).width, ty)
       ctx.globalAlpha = 1
     }
 
