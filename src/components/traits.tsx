@@ -88,14 +88,20 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       const pos = i + ease((f - 0.4) / 0.6)
       stage.style.setProperty('--pos', pos.toFixed(4))
       stage.style.setProperty('--prog', (smooth / Math.max(1, n - 1)).toFixed(4))
+      // how far the section has come up into view, 0 when its top meets the bottom of the screen, 1 once it pins
+      const entry = clamp(1 - r.top / vh)
       scenes.forEach((s, k) => {
         const d = clamp(pos - k, -1, 1)
-        // the line reads in as the value arrives and finishes during its hold; the last one has no hold, so it
-        // finishes as it lands. The story follows a beat behind.
+        // the line reads in as the value arrives and finishes during its hold, and the story follows a beat behind.
+        // The first value reads in while the section scrolls up into view, so it is whole by the time it pins; the
+        // last one has no hold after it, so it finishes just before it lands.
         const last = k === n - 1
+        let read = ease((smooth - k + 0.35) / (last ? 0.3 : 0.55))
+        let note = ease((smooth - k + (last ? 0.3 : 0.1)) / (last ? 0.25 : 0.35))
+        if (k === 0) { read = Math.max(read, ease((entry - 0.35) / 0.45)); note = Math.max(note, ease((entry - 0.55) / 0.4)) }
         s.style.setProperty('--d', d.toFixed(4))
-        s.style.setProperty('--read', ease((smooth - k + 0.35) / (last ? 0.35 : 0.55)).toFixed(4))
-        s.style.setProperty('--note', ease((smooth - k + 0.1) / (last ? 0.1 : 0.35)).toFixed(4))
+        s.style.setProperty('--read', read.toFixed(4))
+        s.style.setProperty('--note', note.toFixed(4))
         s.style.visibility = Math.abs(d) >= 1 ? 'hidden' : ''
       })
       // the trace drifts slowly on its own and slides along as you scroll
