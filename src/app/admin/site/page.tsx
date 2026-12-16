@@ -57,7 +57,7 @@ export default async function SiteSettings({ searchParams }: PageProps<'/admin/s
         </div>
       </Section>
 
-      <Section title="Laman live" hint="Aplikasi yang sudah online di halaman depan. Kalimat pendek tampil di HP, deskripsi di laptop. Ikon paling bagus persegi.">
+      <Section title="Laman live" hint="Aplikasi yang sudah online di halaman depan. Kalimat pendek tampil di kartu; deskripsi muncul saat kartu disorot (laptop) atau diketuk (HP), paling pas sekitar 120 huruf. Ikon paling bagus persegi.">
         <LiveEditor initial={cleanLive(d.live) ?? defaultLive} />
       </Section>
 

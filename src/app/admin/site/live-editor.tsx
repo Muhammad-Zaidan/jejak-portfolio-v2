@@ -66,10 +66,10 @@ export function LiveEditor({ initial }: { initial: LiveSite[] }) {
                 <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(i, e.target.files?.[0])} />
               </label>
             </div>
-            <input value={r.tag.id} onChange={(e) => set(i, { tag: { ...r.tag, id: e.target.value } })} placeholder="Kalimat pendek (ID), tampil di HP" className="field" aria-label={`Kalimat pendek Indonesia laman ${i + 1}`} />
+            <input value={r.tag.id} onChange={(e) => set(i, { tag: { ...r.tag, id: e.target.value } })} placeholder="Kalimat pendek (ID), tampil di kartu" className="field" aria-label={`Kalimat pendek Indonesia laman ${i + 1}`} />
             <input value={r.tag.en} onChange={(e) => set(i, { tag: { ...r.tag, en: e.target.value } })} placeholder="Short line (EN)" className="field" aria-label={`Kalimat pendek Inggris laman ${i + 1}`} />
-            <textarea value={r.desc.id} onChange={(e) => set(i, { desc: { ...r.desc, id: e.target.value } })} placeholder="Deskripsi (ID), tampil di laptop" rows={2} className="field" aria-label={`Deskripsi Indonesia laman ${i + 1}`} />
-            <textarea value={r.desc.en} onChange={(e) => set(i, { desc: { ...r.desc, en: e.target.value } })} placeholder="Description (EN)" rows={2} className="field" aria-label={`Deskripsi Inggris laman ${i + 1}`} />
+            <textarea value={r.desc.id} onChange={(e) => set(i, { desc: { ...r.desc, id: e.target.value } })} placeholder="Deskripsi (ID), muncul saat kartu disorot atau diketuk" rows={3} maxLength={240} className="field" aria-label={`Deskripsi Indonesia laman ${i + 1}`} />
+            <textarea value={r.desc.en} onChange={(e) => set(i, { desc: { ...r.desc, en: e.target.value } })} placeholder="Description (EN)" rows={3} maxLength={240} className="field" aria-label={`Deskripsi Inggris laman ${i + 1}`} />
           </div>
           {busy[i] && <span role="status" className="note">{busy[i]}</span>}
         </fieldset>

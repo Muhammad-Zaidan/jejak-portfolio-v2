@@ -12,8 +12,8 @@ export const defaultLive: LiveSite[] = [
     icon: '/live/cupofmockup.svg',
     tag: { id: 'Screenshot jadi mockup cantik', en: 'Screenshots into polished mockups' },
     desc: {
-      id: 'Ubah screenshot biasa jadi mockup dan video pamer yang rapi. Gratis, jalan penuh di browser.',
-      en: 'Turn plain screenshots into polished mockups and showcase videos. Free, runs fully in the browser.',
+      id: 'Unggah screenshot, keluar mockup dan video pendek buat dipamerkan. Gratis, semua diproses di browser.',
+      en: 'Upload a screenshot, get a mockup and a short video to show it off. Free, all processed in the browser.',
     },
   },
   {
@@ -22,8 +22,8 @@ export const defaultLive: LiveSite[] = [
     icon: '/live/kendalilab.svg',
     tag: { id: 'Belajar sistem kendali dari nol', en: 'Control systems from zero' },
     desc: {
-      id: 'Belajar sistem kendali dari nol: materi bergambar, kuis, dan E-Trainer untuk menala PID dan LQR.',
-      en: 'Learn control systems from zero: illustrated lessons, quizzes and an E-Trainer to tune PID and LQR.',
+      id: 'Belajar sistem kendali pelan-pelan: materi bergambar, kuis, lalu coba menala PID dan LQR sendiri di E-Trainer.',
+      en: 'Control systems step by step: illustrated lessons, quizzes, then tune PID and LQR yourself in the E-Trainer.',
     },
   },
   {
@@ -32,8 +32,8 @@ export const defaultLive: LiveSite[] = [
     icon: '/live/laddercircus.svg',
     tag: { id: 'Ladder PLC, simulasi di browser', en: 'PLC ladder in the browser' },
     desc: {
-      id: 'Susun program ladder PLC dari template, simulasikan di browser, lalu ekspor ke CX-Programmer, GX Works, atau Machine Expert.',
-      en: 'Build PLC ladder programs from templates, simulate them in the browser, then export to CX-Programmer, GX Works or Machine Expert.',
+      id: 'Mulai dari template, susun ladder PLC, uji di simulator, lalu ekspor ke CX-Programmer, GX Works, atau Machine Expert.',
+      en: 'Start from a template, build a PLC ladder, test it in the simulator, then export to CX-Programmer, GX Works or Machine Expert.',
     },
   },
   {
@@ -42,8 +42,8 @@ export const defaultLive: LiveSite[] = [
     icon: '/live/github-flex.svg',
     tag: { id: 'Kartu statistik GitHub siap pamer', en: 'A GitHub stats card to flex' },
     desc: {
-      id: 'Masukkan username GitHub, dapat peringkat dan kartu statistik yang siap dibagikan.',
-      en: 'Drop a GitHub username, get a rank and a stats card ready to share.',
+      id: 'Ketik username GitHub, lihat peringkatnya, lalu bagikan kartu statistiknya.',
+      en: 'Type a GitHub username, see its rank, then share the stats card.',
     },
   },
   {
@@ -52,8 +52,8 @@ export const defaultLive: LiveSite[] = [
     icon: '/live/3dprint-calc.svg',
     tag: { id: 'Harga cetak 3D dari STL', en: '3D print prices from STL' },
     desc: {
-      id: 'Hitung harga cetak 3D dari file STL atau G-code: filamen, listrik, tenaga, sampai teks penawaran.',
-      en: 'Price 3D prints from STL or G-code: filament, power, labour, right up to a ready-made quote.',
+      id: 'Unggah STL atau G-code, keluar rincian biaya filamen, listrik, dan tenaga, plus teks penawaran siap kirim.',
+      en: 'Upload an STL or G-code file and get the filament, power and labour costs, plus a quote ready to send.',
     },
   },
   {
@@ -62,8 +62,8 @@ export const defaultLive: LiveSite[] = [
     icon: '/live/pid-simulator.svg',
     tag: { id: 'Main PID di osiloskop', en: 'Play with PID on a scope' },
     desc: {
-      id: 'Simulator kendali PID dengan osiloskop, beberapa plant siap pakai, dan tombol gangguan.',
-      en: 'A PID control simulator with an oscilloscope, ready-made plants and a disturbance button.',
+      id: 'Atur Kp, Ki, Kd, lalu lihat responsnya di osiloskop. Ada beberapa plant siap pakai dan tombol gangguan.',
+      en: 'Set Kp, Ki and Kd, then watch the response on the scope. Comes with ready-made plants and a disturbance button.',
     },
   },
   {
@@ -72,8 +72,8 @@ export const defaultLive: LiveSite[] = [
     icon: '/live/sivi.svg',
     tag: { id: 'CV rapi tanpa ribet', en: 'A tidy CV, no hassle' },
     desc: {
-      id: 'Jawab pertanyaan singkat, impor dari LinkedIn, lalu unduh CV ATS atau kreatif dalam PDF atau Word. Tanpa akun.',
-      en: 'Answer a few short questions or import from LinkedIn, then download an ATS or creative CV as PDF or Word. No account.',
+      id: 'Jawab beberapa pertanyaan atau impor dari LinkedIn, lalu unduh CV versi ATS atau kreatif. PDF atau Word, tanpa akun.',
+      en: 'Answer a few questions or import from LinkedIn, then download an ATS or creative CV. PDF or Word, no account.',
     },
   },
   {
@@ -82,8 +82,8 @@ export const defaultLive: LiveSite[] = [
     icon: '/live/cetakan.svg',
     tag: { id: 'Satu contoh format, naskah ikut', en: 'One sample, your text follows' },
     desc: {
-      id: 'Pelajari format dari satu dokumen contoh, lalu cetak ulang tulisanmu persis seperti itu. Tanpa AI, gratis.',
-      en: 'Learn the format from one sample document, then reprint your writing to match it exactly. No AI, free.',
+      id: 'Kasih satu dokumen contoh, Cetakan meniru formatnya ke tulisanmu. Tanpa AI, gratis.',
+      en: 'Give it one sample document and Cetakan copies its format onto your text. No AI, free.',
     },
   },  {
     name: 'KOMPAK Manual',
@@ -91,8 +91,8 @@ export const defaultLive: LiveSite[] = [
     icon: '/live/kompak.png',
     tag: { id: 'Manual SCADA pengolahan limbah', en: 'Wastewater SCADA manual' },
     desc: {
-      id: 'Buku manual SCADA pengolahan air limbah dari tim KOMPAK Polban: 10 bab, pencarian, dua bahasa, dan mode gelap.',
-      en: 'The user manual for the KOMPAK team’s wastewater SCADA at Polban: 10 chapters, search, two languages and dark mode.',
+      id: 'Buku manual SCADA pengolahan air limbah dari tim KOMPAK Polban. 10 bab, bisa dicari, ada versi Inggris.',
+      en: 'The manual for the KOMPAK team\'s wastewater SCADA at Polban. 10 chapters, searchable, in Indonesian and English.',
     },
   },
 ]
