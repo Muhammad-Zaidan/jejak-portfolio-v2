@@ -6,19 +6,27 @@ const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
 // smootherstep: starts and ends at rest, so a value settles instead of stopping
 const ease = (v: number) => { const c = clamp(v); return c * c * c * (c * (c * 6 - 15) + 10) }
 
-// Each value's signal on the scope line: x 0..1, t a slowly running phase; returns roughly -1..1.
-const waves: ((x: number, t: number) => number)[] = [
-  (x, t) => 0.55 * Math.sin(Math.PI * 2 * (1.1 * x - t)), // calm: one slow, low swell
-  (x, t) => 0.7 * Math.tanh(9 * Math.sin(Math.PI * 2 * (3.5 * x - t))), // precise: a clean square
-  (x, t) => (((((4 * x - t * 1.6) % 1) + 1) % 1) - 0.5) * (0.5 + 1.4 * x), // hungry: a sawtooth that keeps climbing
-  (x, t) => 0.75 * Math.sin(Math.PI * 2 * (5 * x - t * 2)) * Math.sin(Math.PI * 2 * (0.6 * x + t * 0.5)), // fun: a playful beat
+// Each value's signal on the scope line, and its little story: x 0..1, t a slowly running phase, s how far the story
+// has got (0 the trouble, 1 the value at work). Returns roughly -1..1.
+const jitter = (x: number, t: number) =>
+  0.5 * Math.sin(Math.PI * 2 * (17 * x - 20 * t)) + 0.3 * Math.sin(Math.PI * 2 * (29 * x + 31 * t)) + 0.2 * Math.sin(Math.PI * 2 * (53 * x - 47 * t))
+const waves: ((x: number, t: number, s: number) => number)[] = [
+  // calm: a panicking, jagged signal settles into one slow, low swell
+  (x, t, s) => s * 0.55 * Math.sin(Math.PI * 2 * (1.1 * x - t)) + (1 - s) * 0.95 * jitter(x, t),
+  // precise: a square wave with noise riding on it, cleaned until the line is quiet
+  (x, t, s) => 0.7 * Math.tanh(9 * Math.sin(Math.PI * 2 * (3.5 * x - t))) + (1 - s) * 0.55 * jitter(x * 1.3, t * 1.2),
+  // hungry: one small tooth that keeps growing and multiplying
+  (x, t, s) => (((((1 + 3 * s) * x - t * 1.6) % 1) + 1) % 1 - 0.5) * (0.5 + 1.4 * x) * (0.2 + 0.8 * s),
+  // fun: a flat, idle line that breaks into a playful beat
+  (x, t, s) => (0.06 + 0.94 * s) * 0.75 * Math.sin(Math.PI * 2 * (5 * x - t * 2)) * Math.sin(Math.PI * 2 * (0.6 * x + t * 0.5)),
 ]
 
 /**
  * What I hold to: one value per screen. The stage pins, a single word fills it, and scrolling carries that word up
  * out of view while the next one rises in. Each value holds still for a while before it moves, so it reads as a
  * sequence of calm scenes rather than a feed. Under the word, one plain line lights up as you read; beside it the story
- * rises in line by line, plain and easy to read, with only its key moment in red. A thin scope trace runs edge to edge under the word and changes shape with each value
+ * tells its story without asking you to read it: the scope trace under the word starts as the trouble (panic, noise, one
+ * small tooth, a flat line) and, as you hold on the value, turns into the value at work, with one short caption beside it. A thin scope trace runs edge to edge under the word and changes shape with each value
  * (calm swell, precise square, hungry sawtooth, fun beat) as you scroll. Every move follows the inertial page scroll.
  */
 export function Traits({ words, stories, label }: { words: [string, string][]; stories: [string, string][]; hints?: string[]; label: string }) {
@@ -47,26 +55,11 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       room = parseFloat(getComputedStyle(heads[0].parentElement!).rowGap || '0') || room
       rows = heads.map((h) => h.offsetTop + h.offsetHeight + room / 2)
     }
-    // Find each story's lines as laid out, so CSS can bring them in one line after another with --tell.
-    const said = [...el.querySelectorAll<HTMLElement>('.val-story')]
-    const lines = () => {
-      for (const p of said) {
-        const ws = [...p.querySelectorAll<HTMLElement>('.vs-w')]
-        if (!ws.length) continue
-        let li = -1, top = -Infinity
-        for (const w of ws) {
-          const r = w.getBoundingClientRect()
-          if (Math.abs(r.top - top) > r.height * 0.5) { li++; top = r.top }
-          w.style.setProperty('--li', String(li))
-        }
-        p.style.setProperty('--tot', String(li + 1))
-      }
-    }
-    const ro = new ResizeObserver(() => { resize(); lines() })
+    // how far each value's story has got, read by the trace
+    const told = scenes.map(() => 1)
+    const ro = new ResizeObserver(resize)
     ro.observe(stage)
     resize()
-    lines()
-    document.fonts?.ready.then(lines)
 
     const draw = (pos: number, t: number, kick: number) => {
       ctx.clearRect(0, 0, W, H)
@@ -74,7 +67,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       const a = waves[i % waves.length], b = waves[j % waves.length]
       const y0 = rows[i] + (rows[j] - rows[i]) * f
       // the trace dips while one value hands over to the next, and breathes a little with the scroll's speed
-      const amp = Math.min(H * 0.035, 30, room * 0.28) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick * 0.5)
+      const amp = Math.min(H * 0.04, 38, room * 0.36) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick * 0.5)
       const fade = ctx.createLinearGradient(0, 0, W, 0)
       fade.addColorStop(0, 'transparent'); fade.addColorStop(0.12, color); fade.addColorStop(0.88, color); fade.addColorStop(1, 'transparent')
       ctx.strokeStyle = fade
@@ -85,7 +78,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         ctx.beginPath()
         for (let px = 0; px <= W; px += 2) {
           const x = px / W
-          const y = y0 - (a(x, t) * (1 - f) + b(x, t) * f) * amp
+          const y = y0 - (a(x, t, told[i]) * (1 - f) + b(x, t, told[j]) * f) * amp
           if (px) ctx.lineTo(px, y)
           else ctx.moveTo(px, y)
         }
@@ -116,17 +109,16 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         const last = k === n - 1
         let read = ease((smooth - k + 0.35) / (last ? 0.3 : 0.55))
         let note = ease((smooth - k + (last ? 0.3 : 0.15)) / (last ? 0.15 : 0.2))
-        // the story is the part to linger on: it lights up word by word through the value's hold
-        let tell = ease((smooth - k + (last ? 0.3 : 0.15)) / (last ? 0.3 : 0.5))
+        // the trace tells the story: it is still the trouble as the value lands, and resolves during its hold
+        let tell = ease((smooth - k + (last ? 0.32 : 0.02)) / (last ? 0.28 : 0.36))
         if (k === 0) {
           read = Math.max(read, ease((entry - 0.35) / 0.45))
           note = Math.max(note, ease((entry - 0.5) / 0.3))
-          tell = Math.max(tell, ease((entry - 0.5) / 0.5))
         }
         s.style.setProperty('--d', d.toFixed(4))
         s.style.setProperty('--read', read.toFixed(4))
         s.style.setProperty('--note', note.toFixed(4))
-        s.style.setProperty('--tell', tell.toFixed(4))
+        told[k] = still ? 1 : tell
         s.style.visibility = Math.abs(d) >= 1 ? 'hidden' : ''
       })
       // the trace drifts slowly on its own and slides along as you scroll
@@ -175,16 +167,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
                 <p className="val-line" style={{ '--wn': parts.length } as CSSProperties}>
                   {parts.map(({ word: w }, j) => <span key={j} style={{ '--w': j } as CSSProperties}>{w} </span>)}
                 </p>
-                {story && (
-                  <div className="val-note">
-                    <p className="val-story">
-                      {splitMarks(story[1]).map(({ word: w, accent }, j) => {
-                        const Text = accent ? 'em' : 'span'
-                        return <Text key={j} className="vs-w" style={{ '--li': 0 } as CSSProperties}>{w} </Text>
-                      })}
-                    </p>
-                  </div>
-                )}
+                {story && <p className="val-cap">{story[0]}</p>}
               </div>
             </article>
           )

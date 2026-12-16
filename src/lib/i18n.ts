@@ -72,11 +72,12 @@ const id = {
       ['Hungry', 'Selalu ada hal baru yang ingin saya pahami.'],
       ['Fun', 'Serius bekerja, tetap menikmati prosesnya.'],
     ],
+    // per value: a one-line caption shown on the page, then the full story
     stories: [
-      ['02.14 · server produksi tumbang', '*Notifikasi meledak.* Grup chat panik, semua orang menebak. Saya? Seduh kopi, buka log, baca pelan dari baris pertama. Dua puluh menit kemudian: *hijau lagi.*'],
-      ['23.40 · meja solder', 'Osiloskop bilang ada noise. Saya bilang, *tidak di jalur saya.* Geser 0,1 mm. Ukur. Geser lagi. Jam satu pagi, garisnya akhirnya *diam.*'],
-      ['Minggu pagi · tab ke-37', 'Niatnya cuma baca satu artikel soal RTOS. *Tiga minggu kemudian* ada PCB buatan sendiri di meja, dan 36 tab lain yang *belum juga ditutup.*'],
-      ['Jumat sore · ide iseng', '*“Gimana kalau…”* adalah dua kata paling berbahaya di meja kerja saya. Dari situ lahir alat yang awalnya bercanda, lalu *dipakai setiap hari.*'],
+      ['Jam 2 pagi server tumbang. Dua puluh menit kemudian, hijau lagi.', '*Notifikasi meledak.* Grup chat panik, semua orang menebak. Saya? Seduh kopi, buka log, baca pelan dari baris pertama. Dua puluh menit kemudian: *hijau lagi.*'],
+      ['Noise di osiloskop. Geser 0,1 mm, garisnya diam.', 'Osiloskop bilang ada noise. Saya bilang, *tidak di jalur saya.* Geser 0,1 mm. Ukur. Geser lagi. Jam satu pagi, garisnya akhirnya *diam.*'],
+      ['Satu artikel RTOS. Tiga minggu kemudian, PCB buatan sendiri.', 'Niatnya cuma baca satu artikel soal RTOS. *Tiga minggu kemudian* ada PCB buatan sendiri di meja, dan 36 tab lain yang *belum juga ditutup.*'],
+      ['“Gimana kalau…” jadi alat yang dipakai tiap hari.', '*“Gimana kalau…”* adalah dua kata paling berbahaya di meja kerja saya. Dari situ lahir alat yang awalnya bercanda, lalu *dipakai setiap hari.*'],
     ],
     eggs: ['tahan kata ini', 'arahkan kursor ke kata ini', 'ketuk untuk memberi makan', 'ketuk kata ini', 'sudah kamu beri makan {n}×, terima kasih'],
     whatIntro: 'Yang saya bangun, dari baris kode sampai titik solder.',
@@ -161,11 +162,12 @@ const en: typeof id = {
       ['Hungry', 'There is always something new I want to understand.'],
       ['Fun', 'Serious about the work, enjoying the process.'],
     ],
+    // per value: a one-line caption shown on the page, then the full story
     stories: [
-      ['02:14 · production server down', '*Notifications exploding.* The group chat panicking, everyone guessing. Me? Coffee, open the log, read slowly from line one. Twenty minutes later: *green again.*'],
-      ['23:40 · soldering desk', 'The scope said noise. I said, *not on my trace.* Nudge 0.1 mm. Measure. Nudge again. At one in the morning the line finally *went quiet.*'],
-      ['Sunday morning · tab 37', 'The plan was one article about RTOS. *Three weeks later* there was a home-made PCB on the desk, and 36 other tabs *still open.*'],
-      ['Friday afternoon · a silly idea', '*“What if…”* are the two most dangerous words on my desk. They started tools that began as a joke and ended up *used every day.*'],
+      ['2 am, the server goes down. Twenty minutes later, green again.', '*Notifications exploding.* The group chat panicking, everyone guessing. Me? Coffee, open the log, read slowly from line one. Twenty minutes later: *green again.*'],
+      ['Noise on the scope. Nudge 0.1 mm, the line goes quiet.', 'The scope said noise. I said, *not on my trace.* Nudge 0.1 mm. Measure. Nudge again. At one in the morning the line finally *went quiet.*'],
+      ['One RTOS article. Three weeks later, a home-made PCB.', 'The plan was one article about RTOS. *Three weeks later* there was a home-made PCB on the desk, and 36 other tabs *still open.*'],
+      ['“What if…” became a tool I use every day.', '*“What if…”* are the two most dangerous words on my desk. They started tools that began as a joke and ended up *used every day.*'],
     ],
     eggs: ['press and hold the word', 'point at the word', 'tap to feed it', 'tap the word', 'fed {n}×, thank you'],
     whatIntro: 'What I build, from lines of code to solder joints.',
