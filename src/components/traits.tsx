@@ -122,7 +122,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         ctx.textAlign = 'right'
         ctx.font = `500 ${W < 700 ? 11 : 12}px ${mono}`
         ctx.fillStyle = soft
-        ctx.fillText(en ? 'TOUCH THE LINE' : 'SENTUH GARISNYA', W - pad, y0 + Math.min(H * 0.04, 38, room * 0.36) + (W < 700 ? 22 : 30))
+        ctx.fillText(en ? 'TOUCH THE LINE' : 'SENTUH GARISNYA', W - pad, y0 + Math.min(H * 0.04, 38, room * 0.36) + (W < 700 ? 42 : 30))
       }
       ctx.globalAlpha = 1
       hit *= 0.965
