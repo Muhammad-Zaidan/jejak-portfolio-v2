@@ -1024,7 +1024,7 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 /* the line lights up word by word as you read down */
 .v2 .val-line span { opacity: clamp(0.16, calc(var(--read, 0) * (var(--wn, 8) + 2) - var(--w, 0)), 1); }
 /* one short caption: the story in a line, the trace above tells the rest */
-.v2 .val-cap { margin: 0; max-width: 34ch; font-family: var(--font-geist), sans-serif; font-size: clamp(0.98rem, 1.1vw, 1.12rem); line-height: 1.45; color: var(--soft); opacity: var(--note, 0); }
+.v2 .val-cap { margin: 0; max-width: 34ch; font-family: var(--font-geist), sans-serif; font-size: clamp(0.98rem, 1.1vw, 1.12rem); line-height: 1.45; color: var(--soft); opacity: calc(var(--note, 0) * 0.5); }
 
 @media (max-width: 760px) {
   .v2 .vals-top { padding-top: 1.25rem; }

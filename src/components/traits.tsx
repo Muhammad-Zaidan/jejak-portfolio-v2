@@ -54,6 +54,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     const ghosts: Float32Array[] = []
     let grab: Bump | null = null, pull = 0, grabs = 0, lineY = 0, touched = false, cur = 0, lastT = 0, tick = 0
     const en = location.pathname.startsWith('/en')
+    const fine = matchMedia('(hover: hover) and (pointer: fine)').matches
     // natural frequency (rad/s) and damping ratio of each value's loop
     const loop = (k: number): [number, number] => {
       if (k === 0) return [4.5, 1.8]
@@ -66,9 +67,9 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     const add = (q: Bump) => { if (bumps.length >= 4) bumps.shift(); bumps.push(q) }
     const drag = (x: number, y: number) => {
       if (!grab) return
-      const L = Math.min(120, H * 0.14)
+      const L = Math.min(170, H * 0.2)
       grab.x = x
-      pull = L * Math.tanh((y - lineY) / L)
+      pull = L * Math.tanh(((y - lineY) * 1.4) / L)
     }
     const take = (x: number, y: number) => {
       if (cur === 2) grabs++
@@ -77,37 +78,18 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       add(grab)
       drag(x, y)
     }
-    const drop = () => { if (grab) grab.held = false; grab = null; stage.style.cursor = '' }
-    // a mouse passing across the line without holding it gives it a flick
-    const flick = (x: number, v: number) => {
-      touched = true
-      const q = bumps.find((o) => !o.held && Math.abs(o.x - x) < 50)
-      if (q) q.v += v
-      else add({ x, a: 0, v, held: false })
-    }
-    let my = -1, mt = 0
-    const onDown = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || e.button) return
-      const [x, y] = local(e.clientX, e.clientY)
-      if (!near(y)) return
-      e.preventDefault()
-      stage.setPointerCapture(e.pointerId)
-      take(x, y)
-      stage.style.cursor = 'grabbing'
-    }
+    const drop = () => { if (grab) grab.held = false; grab = null }
+    // with a mouse the line is pulled by hovering: it reaches for the cursor while the cursor is near it, and the
+    // value's controller takes over the moment the cursor moves away
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return
       const [x, y] = local(e.clientX, e.clientY)
-      if (grab) return drag(x, y)
-      stage.style.cursor = near(y) ? 'grab' : ''
-      const now = performance.now()
-      if (my >= 0 && now - mt < 80 && Math.abs(y - lineY) < 80 && Math.sign(my - lineY) !== Math.sign(y - lineY)) {
-        const vy = ((y - my) / Math.max(8, now - mt)) * 1000
-        flick(x, clamp(vy * 0.5, -500, 500))
-      }
-      my = y; mt = now
+      if (Math.abs(y - lineY) < 80) {
+        if (!grab) take(x, y)
+        else drag(x, y)
+      } else if (grab) drop()
     }
-    const onUp = (e: PointerEvent) => { if (e.pointerType === 'mouse') drop() }
+    const onLeave = (e: PointerEvent) => { if (e.pointerType === 'mouse') drop() }
     const onTouchStart = (e: TouchEvent) => {
       const p = e.touches[0]
       if (!p || e.touches.length > 1) return
@@ -123,10 +105,8 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       if (p) { const [x, y] = local(p.clientX, p.clientY); drag(x, y) }
     }
     if (!still) {
-      stage.addEventListener('pointerdown', onDown)
       stage.addEventListener('pointermove', onMove)
-      stage.addEventListener('pointerup', onUp)
-      stage.addEventListener('pointercancel', onUp)
+      stage.addEventListener('pointerleave', onLeave)
       stage.addEventListener('touchstart', onTouchStart, { passive: false })
       stage.addEventListener('touchmove', onTouchMove, { passive: false })
       stage.addEventListener('touchend', drop)
@@ -190,7 +170,13 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         const px = k * step, x = px / W
         set[k] = y0 - (a(x, t, told[i]) * (1 - f) + b(x, t, told[j]) * f) * amp
         let o = 0
-        for (const q of bumps) { const w = 46 + 0.35 * Math.abs(q.a); o += q.a * Math.exp(-(((px - q.x) / w) ** 2)) }
+        for (const q of bumps) {
+          const w = 56 + 0.4 * Math.abs(q.a), d = px - q.x
+          // the disturbance is noisy: a burst of jitter rides on it, as big as the push and as fast as it moves,
+          // and the loop cleans it away together with the push
+          const hiss = Math.min(1, Math.abs(q.a) / 40 + Math.abs(q.v) / 900)
+          o += q.a * Math.exp(-((d / w) ** 2)) + hiss * 0.55 * Math.abs(q.a) * jitter(x * 2.6, now / 2600 + q.x) * Math.exp(-((d / (w * 1.9)) ** 2))
+        }
         ys[k] = set[k] + o
       }
       const fade = ctx.createLinearGradient(0, 0, W, 0)
@@ -233,7 +219,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         ctx.textAlign = 'right'
         ctx.font = `500 ${W < 700 ? 11 : 12}px ${mono}`
         ctx.fillStyle = soft
-        ctx.fillText(en ? 'PULL THE LINE' : 'TARIK GARISNYA', W - pad, y0 + Math.min(H * 0.04, 38, room * 0.36) + (W < 700 ? 42 : 30))
+        ctx.fillText(fine ? (en ? 'HOVER THE LINE' : 'ARAHKAN KURSOR KE GARIS') : en ? 'PULL THE LINE' : 'TARIK GARISNYA', W - pad, y0 + Math.min(H * 0.04, 38, room * 0.36) + (W < 700 ? 42 : 30))
       }
       ctx.globalAlpha = 1
     }
@@ -286,10 +272,8 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     frame()
     return () => {
       io.disconnect(); ro.disconnect(); cancelAnimationFrame(raf)
-      stage.removeEventListener('pointerdown', onDown)
       stage.removeEventListener('pointermove', onMove)
-      stage.removeEventListener('pointerup', onUp)
-      stage.removeEventListener('pointercancel', onUp)
+      stage.removeEventListener('pointerleave', onLeave)
       stage.removeEventListener('touchstart', onTouchStart)
       stage.removeEventListener('touchmove', onTouchMove)
       stage.removeEventListener('touchend', drop)
