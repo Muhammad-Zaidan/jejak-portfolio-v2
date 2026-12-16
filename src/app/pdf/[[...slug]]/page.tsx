@@ -17,14 +17,14 @@ const L = {
     experience: 'Pengalaman', education: 'Pendidikan', skills: 'Keahlian', project: 'Proyek', problem: 'Masalah', approach: 'Cara',
     result: 'Hasil', role: 'Peran', year: 'Tahun', stack: 'Alat', link: 'Tautan', more: 'Yang juga sudah online',
     moreSub: 'Aplikasi lain yang bisa dibuka dan dicoba sekarang.', close: 'Penutup', web: 'Versi lengkap dan terbaru',
-    cover: 'Sampul', live: 'Live',
+    cover: 'Sampul', live: 'Live', moreClose: 'Laman lain dan kontak',
   },
   en: {
     folio: 'Portfolio', for: 'For the role of', index: 'Contents', sheet: 'Sheet', profile: 'Profile', values: 'What I hold to',
     experience: 'Experience', education: 'Education', skills: 'Skills', project: 'Project', problem: 'Problem', approach: 'Approach',
     result: 'Result', role: 'Role', year: 'Year', stack: 'Tools', link: 'Link', more: 'Also online',
     moreSub: 'Other apps to open and try right now.', close: 'Closing', web: 'Full and latest version',
-    cover: 'Cover', live: 'Live',
+    cover: 'Cover', live: 'Live', moreClose: 'More apps and contact',
   },
 }
 
@@ -97,7 +97,7 @@ async function Sheets({ params }: Props) {
     // with a closing page too, the other apps sit on it instead of on a page of their own
     if (b === 'laman' && rest.length && !together) sheets.push({ id: 'laman', title: l.more, body: <MoreSheet lang={lang} items={rest} /> })
     if (b === 'penutup')
-      sheets.push({ id: 'penutup', title: together ? l.more : l.close, body: <CloseSheet lang={lang} site={site} line={site.home.talkLine} more={together ? rest : []} /> })
+      sheets.push({ id: 'penutup', title: together ? l.moreClose : l.close, body: <CloseSheet lang={lang} site={site} line={site.home.talkLine} more={together ? rest : []} /> })
   }
   preset.blocks.forEach(add)
   const all: Sheet[] = [{ id: 'sampul', title: l.cover, body: null }, ...sheets]
