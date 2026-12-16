@@ -27,7 +27,8 @@ const waves: ((x: number, t: number, s: number) => number)[] = [
  * sequence of calm scenes rather than a feed. Under the word, one plain line lights up as you read; beside it the story
  * tells its story without asking you to read it: the scope trace under the word starts as the trouble (panic, noise, one
  * small tooth, a flat line) and, as you hold on the value, turns into the value at work, with one short caption beside it. A thin scope trace runs edge to edge under the word and changes shape with each value
- * (calm swell, precise square, hungry sawtooth, fun beat) as you scroll. Every move follows the inertial page scroll.
+ * (calm swell, precise square, hungry sawtooth, fun beat) as you scroll, as one unbroken signal that streams from each
+ * value into the next. Every move follows the inertial page scroll.
  */
 export function Traits({ words, stories, label }: { words: [string, string][]; stories: [string, string][]; hints?: string[]; label: string }) {
   const box = useRef<HTMLElement>(null)
