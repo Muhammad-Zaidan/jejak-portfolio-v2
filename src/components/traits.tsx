@@ -44,7 +44,31 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0, seen = false, smooth = -1, shown = -1, W = 0, H = 0, color = '#ff3b30'
     // where the scope line sits in each scene: in the gap under that scene's word (layout only, transforms ignored)
-    let rows: number[] = [], room = 60
+    let rows: number[] = [], room = 60, pad = 20, soft = '#6a6863', mono = 'monospace'
+    // a touch or a pass of the pointer shakes the line where it lands; the shake dies away and the value's own shape returns
+    let hit = 0, hx = -1, lineY = 0, touched = false
+    const en = location.pathname.startsWith('/en')
+    const poke = (cx: number, cy: number, force: number) => {
+      const b = stage.getBoundingClientRect()
+      const y = cy - b.top
+      if (Math.abs(y - lineY) > Math.max(70, room)) return
+      hx = cx - b.left
+      hit = Math.min(1, hit + force)
+      touched = true
+    }
+    let lx = 0, ly = 0
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const v = Math.hypot(e.clientX - lx, e.clientY - ly)
+      lx = e.clientX; ly = e.clientY
+      poke(e.clientX, e.clientY, Math.min(0.35, v * 0.012))
+    }
+    const onTouch = (e: TouchEvent) => { const p = e.touches[0]; if (p) poke(p.clientX, p.clientY, e.type === 'touchstart' ? 0.9 : 0.25) }
+    if (!still) {
+      stage.addEventListener('pointermove', onMove)
+      stage.addEventListener('touchstart', onTouch, { passive: true })
+      stage.addEventListener('touchmove', onTouch, { passive: true })
+    }
 
     const resize = () => {
       const dpr = Math.min(2, devicePixelRatio)
@@ -54,6 +78,10 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       color = getComputedStyle(stage).getPropertyValue('--orange').trim() || color
       room = parseFloat(getComputedStyle(heads[0].parentElement!).rowGap || '0') || room
       rows = heads.map((h) => h.offsetTop + h.offsetHeight + room / 2)
+      const cs = getComputedStyle(stage)
+      soft = cs.getPropertyValue('--soft').trim() || soft
+      mono = cs.getPropertyValue('--font-plex-mono').trim() || mono
+      pad = parseFloat(getComputedStyle(el.querySelector('.vals-top')!).paddingLeft) || pad
     }
     // how far each value's story has got, read by the trace
     const told = scenes.map(() => 1)
@@ -66,6 +94,8 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       const i = Math.min(n - 1, Math.floor(pos)), f = pos - i, j = Math.min(n - 1, i + 1)
       const a = waves[i % waves.length], b = waves[j % waves.length]
       const y0 = rows[i] + (rows[j] - rows[i]) * f
+      lineY = y0
+      const now = performance.now()
       // the trace dips while one value hands over to the next, and breathes a little with the scroll's speed
       const amp = Math.min(H * 0.04, 38, room * 0.36) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick * 0.5)
       const fade = ctx.createLinearGradient(0, 0, W, 0)
@@ -78,13 +108,24 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         ctx.beginPath()
         for (let px = 0; px <= W; px += 2) {
           const x = px / W
-          const y = y0 - (a(x, t, told[i]) * (1 - f) + b(x, t, told[j]) * f) * amp
+          const dx = px - hx
+          const shake = hit > 0.003 ? hit * 1.3 * Math.exp(-((dx / 120) ** 2)) * Math.sin(dx / 11 - now / 45) : 0
+          const y = y0 - (a(x, t, told[i]) * (1 - f) + b(x, t, told[j]) * f + shake) * amp
           if (px) ctx.lineTo(px, y)
           else ctx.moveTo(px, y)
         }
         ctx.stroke()
       }
+      // a quiet hint until the first touch
+      if (!touched && !still) {
+        ctx.globalAlpha = 0.9 * (1 - Math.sin(Math.PI * f))
+        ctx.textAlign = 'right'
+        ctx.font = `500 ${W < 700 ? 11 : 12}px ${mono}`
+        ctx.fillStyle = soft
+        ctx.fillText(en ? 'TOUCH THE LINE' : 'SENTUH GARISNYA', W - pad, y0 - Math.min(H * 0.04, 38, room * 0.36) - (W < 700 ? 16 : 22))
+      }
       ctx.globalAlpha = 1
+      hit *= 0.94
     }
 
     const frame = () => {
@@ -133,7 +174,12 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     })
     io.observe(el)
     frame()
-    return () => { io.disconnect(); ro.disconnect(); cancelAnimationFrame(raf) }
+    return () => {
+      io.disconnect(); ro.disconnect(); cancelAnimationFrame(raf)
+      stage.removeEventListener('pointermove', onMove)
+      stage.removeEventListener('touchstart', onTouch)
+      stage.removeEventListener('touchmove', onTouch)
+    }
   }, [n])
 
   return (
