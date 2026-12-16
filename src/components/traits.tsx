@@ -66,8 +66,11 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       const i = Math.min(n - 1, Math.floor(pos)), f = pos - i, j = Math.min(n - 1, i + 1)
       const a = waves[i % waves.length], b = waves[j % waves.length]
       const y0 = rows[i] + (rows[j] - rows[i]) * f
-      // the trace dips while one value hands over to the next, and breathes a little with the scroll's speed
-      const amp = Math.min(H * 0.04, 38, room * 0.36) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick * 0.5)
+      // one unbroken signal: no dip between values, it only breathes a little with the scroll's speed
+      const amp = Math.min(H * 0.04, 38, room * 0.36) * (1 + kick * 0.5)
+      // while one value hands over, the line streams left like a scope sweep: the old shape slides out and the next
+      // one comes in from the right, joined by a soft seam that travels across the screen
+      const seam = 1.2 - f * 1.4
       const fade = ctx.createLinearGradient(0, 0, W, 0)
       fade.addColorStop(0, 'transparent'); fade.addColorStop(0.12, color); fade.addColorStop(0.88, color); fade.addColorStop(1, 'transparent')
       ctx.strokeStyle = fade
@@ -78,7 +81,8 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         ctx.beginPath()
         for (let px = 0; px <= W; px += 2) {
           const x = px / W
-          const y = y0 - (a(x, t, told[i]) * (1 - f) + b(x, t, told[j]) * f) * amp
+          const w = f <= 0 ? 0 : f >= 1 ? 1 : ease((x - seam + 0.2) / 0.4)
+          const y = y0 - (a(x + f * 0.7, t, told[i]) * (1 - w) + b(x - (1 - f) * 0.7, t, told[j]) * w) * amp
           if (px) ctx.lineTo(px, y)
           else ctx.moveTo(px, y)
         }
