@@ -51,12 +51,14 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     // string; let go and that value's controller pulls it back onto its own shape, the faint dashed setpoint. Each value
     // answers in its own way: calm is overdamped, precise critically damped, hungry gets a stronger gain with every
     // touch, and fun is underdamped and rings. A short scope persistence trails the response and fades.
-    // e is the bump's heat: how wild the line goes around it. It floods to 1 while the line is held and, once let go,
-    // is pulled back to 0 by the same loop as the shape, so each value calms its own chaos in its own way.
-    type Bump = { x: number; a: number; v: number; held: boolean; e: number; ev: number }
+    // e is the bump's heat: how wild the line goes around it. Each trigger (a new touch, or the cursor crossing the
+    // line) floods it to 1 for a short burst, then a fast loop of the value's own character pulls it back to 0, so the
+    // line blows out for a moment and is clean again within about a second, even if the cursor stays put.
+    type Bump = { x: number; a: number; v: number; held: boolean; e: number; ev: number; t: number }
+    const BURST = 0.35
     const bumps: Bump[] = []
     const ghosts: Float32Array[] = []
-    let grab: Bump | null = null, pull = 0, grabs = 0, lineY = 0, touched = false, cur = 0, lastT = 0, tick = 0
+    let grab: Bump | null = null, side = 0, pull = 0, grabs = 0, lineY = 0, touched = false, cur = 0, lastT = 0, tick = 0
     const en = location.pathname.startsWith('/en')
     const fine = matchMedia('(hover: hover) and (pointer: fine)').matches
     // natural frequency (rad/s) and damping ratio of each value's loop
@@ -66,6 +68,13 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       if (k === 2) return [Math.min(30, 5 * 1.3 ** grabs), Math.max(0.35, 0.7 - 0.05 * grabs)]
       return [10, 0.12]
     }
+    // the heat's loop: same characters, but quick, so every value has calmed its chaos within about a second
+    const cool = (k: number): [number, number] => {
+      if (k === 0) return [9, 1.3]
+      if (k === 1) return [24, 1]
+      if (k === 2) return [Math.min(26, 13 * 1.1 ** grabs), Math.max(0.3, 0.55 - 0.03 * grabs)]
+      return [18, 0.22]
+    }
     const local = (cx: number, cy: number) => { const r = stage.getBoundingClientRect(); return [cx - r.left, cy - r.top] }
     const near = (y: number) => Math.abs(y - lineY) < 56
     const add = (q: Bump) => { if (bumps.length >= 4) bumps.shift(); bumps.push(q) }
@@ -74,11 +83,16 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       const L = Math.min(170, H * 0.2)
       grab.x = x
       pull = L * Math.tanh(((y - lineY) * 1.4) / L)
+      // crossing the line sets off a new burst; resting on it does not
+      const now = Math.sign(y - lineY)
+      if (now && side && now !== side) grab.t = BURST
+      if (now) side = now
     }
     const take = (x: number, y: number) => {
       if (cur === 2) grabs++
       touched = true
-      grab = { x, a: 0, v: 0, held: true, e: 0, ev: 0 }
+      grab = { x, a: 0, v: 0, held: true, e: 0, ev: 0, t: BURST }
+      side = Math.sign(y - lineY)
       add(grab)
       drag(x, y)
     }
@@ -148,21 +162,26 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       lastT = now
       cur = Math.min(n - 1, Math.round(pos))
       const [wn, z] = loop(cur)
+      const [cn, cz] = cool(cur)
       const h = dt / 4
       for (let s = 0; s < 4; s++) for (const q of bumps) {
+        if (q.t > 0) {
+          q.t -= h
+          const ne = q.e + (1 - q.e) * Math.min(1, h * 28)
+          q.ev = h ? (ne - q.e) / h : 0
+          q.e = ne
+        } else {
+          q.ev += (-cn * cn * q.e - 2 * cz * cn * q.ev) * h
+          q.e += q.ev * h
+        }
         if (q.held) {
           const na = q.a + (pull - q.a) * Math.min(1, h * 30)
           q.v = h ? (na - q.a) / h : 0
           q.a = na
-          const ne = q.e + (1 - q.e) * Math.min(1, h * 7)
-          q.ev = h ? (ne - q.e) / h : 0
-          q.e = ne
           continue
         }
         q.v += (-wn * wn * q.a - 2 * z * wn * q.v) * h
         q.a += q.v * h
-        q.ev += (-wn * wn * q.e - 2 * z * wn * q.ev) * h
-        q.e += q.ev * h
       }
       for (let k = bumps.length - 1; k >= 0; k--) {
         const q = bumps[k]
