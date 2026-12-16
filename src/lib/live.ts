@@ -121,7 +121,7 @@ export const defaultLive: LiveSite[] = [
   },
   {
     name: 'PINsight',
-    url: '',
+    url: 'https://pinsight-alpha.vercel.app',
     icon: '/live/pinsight.svg',
     repo: 'https://github.com/Muhammad-Zaidan/pinsight',
     tag: { id: 'Menebak PIN dari gerak jari', en: 'Guessing a PIN from a fingertip' },
