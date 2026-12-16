@@ -1,5 +1,5 @@
 'use client'
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { splitMarks } from '@/lib/marks'
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
@@ -17,8 +17,9 @@ const waves: ((x: number, t: number) => number)[] = [
 /**
  * What I hold to: one value per screen. The stage pins, a single word fills it, and scrolling carries that word up
  * out of view while the next one rises in. Each value holds still for a while before it moves, so it reads as a
- * sequence of calm scenes rather than a feed. Under the word, one line lights up as you read; the small story beside
- * it settles in after. A thin scope trace runs edge to edge under the word and changes shape with each value
+ * sequence of calm scenes rather than a feed. Under the word, one plain line lights up as you read; beside it the story
+ * is set as a statement in tall condensed capitals, its key moments in serif italic, and each line is pulled out from
+ * behind a red bar that sweeps across it. A thin scope trace runs edge to edge under the word and changes shape with each value
  * (calm swell, precise square, hungry sawtooth, fun beat) as you scroll. Every move follows the inertial page scroll.
  */
 export function Traits({ words, stories, label }: { words: [string, string][]; stories: [string, string][]; hints?: string[]; label: string }) {
@@ -47,9 +48,38 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
       room = parseFloat(getComputedStyle(heads[0].parentElement!).rowGap || '0') || room
       rows = heads.map((h) => h.offsetTop + h.offsetHeight + room / 2)
     }
-    const ro = new ResizeObserver(resize)
+    // Find each story's lines as laid out: a word's line, and its span along that line from 0 to 1 (up to where the
+    // next word starts, so the bar runs on through the space). CSS turns these and --tell into the sweeping bars.
+    const said = [...el.querySelectorAll<HTMLElement>('.val-story')]
+    const lines = () => {
+      for (const p of said) {
+        const ws = [...p.querySelectorAll<HTMLElement>('.vs-w')]
+        if (!ws.length) continue
+        const left = p.getBoundingClientRect().left
+        const rs = ws.map((w) => w.getBoundingClientRect())
+        const at: number[] = [], ends: number[] = []
+        let li = -1, top = -Infinity
+        rs.forEach((r, k) => {
+          if (Math.abs(r.top - top) > r.height * 0.5) { li++; top = r.top }
+          at[k] = li
+          ends[li] = Math.max(ends[li] ?? 0, r.right - left)
+        })
+        ws.forEach((w, k) => {
+          const len = ends[at[k]] || 1
+          const x1 = at[k + 1] === at[k] ? (rs[k + 1].left - left) / len : 1
+          w.style.setProperty('--li', String(at[k]))
+          w.style.setProperty('--x0', ((rs[k].left - left) / len).toFixed(4))
+          w.style.setProperty('--x1', Math.max(x1, (rs[k].right - left) / len, 0.0001).toFixed(4))
+        })
+        // lines start a little under half a line apart, so the next bar is already on its way as one leaves
+        p.style.setProperty('--tot', (li * 0.45 + 1).toFixed(3))
+      }
+    }
+    const ro = new ResizeObserver(() => { resize(); lines() })
     ro.observe(stage)
     resize()
+    lines()
+    document.fonts?.ready.then(lines)
 
     const draw = (pos: number, t: number, kick: number) => {
       ctx.clearRect(0, 0, W, H)
@@ -168,13 +198,18 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
                     </p>
                     {(() => {
                       const said = splitMarks(story[1])
+                      // a statement: each word carries its line and where it sits on that line (filled in once laid out),
+                      // so one bar per line can sweep across and pull the words out from behind it
                       return (
-                        <p className="val-story" style={{ '--sn': said.length } as CSSProperties}>
+                        <p className="val-story">
                           {said.map(({ word: w, accent }, j) => {
-                            const st = { '--s': j } as CSSProperties
-                            // the underline runs on through a marked phrase but stops at its last word, not the space after it
-                            if (!accent) return <span key={j} style={st}>{w} </span>
-                            return said[j + 1]?.accent ? <em key={j} style={st}>{w} </em> : <Fragment key={j}><em style={st}>{w}</em> </Fragment>
+                            const Text = accent ? 'em' : 'span'
+                            return (
+                              <span key={j} className="vs-w" style={{ '--li': 0, '--x0': 0, '--x1': 1 } as CSSProperties}>
+                                <Text className="vs-t">{w} </Text>
+                                <i className="vs-b" aria-hidden />
+                              </span>
+                            )
                           })}
                         </p>
                       )
