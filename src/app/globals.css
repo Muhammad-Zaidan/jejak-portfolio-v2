@@ -1020,6 +1020,8 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
   .v2 .live-more-foot { padding-top: 0.45rem; font-size: 0.62rem; }
   .v2 .live-glow { opacity: 0.18; scale: 1; filter: blur(34px) saturate(1.5); }
 }
+/* Narrow phones: the longest description (about 125 characters) still has to fit a half-width card. */
+@media (max-width: 430px) { .v2 .live-desc { font-size: 0.64rem; line-height: 1.38; } .v2 .live-more-foot { padding-top: 0.3rem; } }
 @media (prefers-reduced-motion: reduce) { .v2 .live-dot { animation: none; } .v2 .live-card:hover, .v2 .live-card:hover .live-icon { translate: 0 0; rotate: 0deg; } .v2 .live-caret { animation: none; } .v2 .live-more { transition-duration: 1ms !important; } }
 
 
