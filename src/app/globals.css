@@ -1100,7 +1100,7 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .v2 .trait-mask > span { will-change: transform; transform: translate3d(0, calc((1 - clamp(0, calc(var(--enter, 0) * 1.7 - var(--i) * 0.1), 1)) * 108% - clamp(0, calc(var(--leave, 0) * 1.7 - var(--i) * 0.1), 1) * 108%), 0) rotate(calc((1 - clamp(0, calc(var(--enter, 0) * 1.7 - var(--i) * 0.1), 1)) * 6deg)); }
 .v2 .trait-3 .trait-word::after { opacity: var(--v, 0); }
 /* the line drifts a little slower than the page and lights up word by word */
-.v2 .trait .trait-line { will-change: transform; transform: translate3d(0, calc(var(--p, 0) * -9vh), 0); border-left-color: color-mix(in srgb, var(--orange) calc(var(--read, 0) * 100%), var(--line)); }
+.v2 .trait .trait-line { will-change: transform, opacity; transform: translate3d(0, calc(var(--p, 0) * -9vh), 0); opacity: clamp(0, calc(var(--v, 0) * 1.6 - 0.2), 1); border-left-color: color-mix(in srgb, var(--orange) calc(var(--read, 0) * 100%), var(--line)); }
 .v2 .trait-line span { opacity: clamp(0.16, calc(var(--read, 0) * (var(--wn, 8) + 3) - var(--w, 0) - 1), 1); }
 /* the note floats on its own layer, faster than the word, so the screen has depth instead of a grid */
 .v2 .trait .trait-note { will-change: transform, opacity; transform: translate3d(0, calc(var(--p, 0) * -26vh), 0); opacity: clamp(0, calc(var(--v, 0) * 1.5 - 0.3), 1); }
@@ -1109,3 +1109,4 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
   .v2 .trait-0 .trait-word { filter: none; }
   .v2 .trait-line span { opacity: 1; }
 }
+/* the line crossfades with its word, so two lines never sit on top of each other between traits */
