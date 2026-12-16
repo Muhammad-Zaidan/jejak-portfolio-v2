@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { splitMarks } from '@/lib/marks'
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
@@ -172,7 +172,9 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
                         <p className="val-story" style={{ '--sn': said.length } as CSSProperties}>
                           {said.map(({ word: w, accent }, j) => {
                             const st = { '--s': j } as CSSProperties
-                            return accent ? <em key={j} style={st}>{w} </em> : <span key={j} style={st}>{w} </span>
+                            // the underline runs on through a marked phrase but stops at its last word, not the space after it
+                            if (!accent) return <span key={j} style={st}>{w} </span>
+                            return said[j + 1]?.accent ? <em key={j} style={st}>{w} </em> : <Fragment key={j}><em style={st}>{w}</em> </Fragment>
                           })}
                         </p>
                       )
