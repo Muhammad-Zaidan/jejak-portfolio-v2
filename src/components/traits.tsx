@@ -1,15 +1,25 @@
 'use client'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { splitMarks } from '@/lib/marks'
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
 // smootherstep: starts and ends at rest, so a value settles instead of stopping
 const ease = (v: number) => { const c = clamp(v); return c * c * c * (c * (c * 6 - 15) + 10) }
 
+// Each value's signal on the scope line: x 0..1, t a slowly running phase; returns roughly -1..1.
+const waves: ((x: number, t: number) => number)[] = [
+  (x, t) => 0.55 * Math.sin(Math.PI * 2 * (1.1 * x - t)), // calm: one slow, low swell
+  (x, t) => 0.7 * Math.tanh(9 * Math.sin(Math.PI * 2 * (3.5 * x - t))), // precise: a clean square
+  (x, t) => (((((4 * x - t * 1.6) % 1) + 1) % 1) - 0.5) * (0.5 + 1.4 * x), // hungry: a sawtooth that keeps climbing
+  (x, t) => 0.75 * Math.sin(Math.PI * 2 * (5 * x - t * 2)) * Math.sin(Math.PI * 2 * (0.6 * x + t * 0.5)), // fun: a playful beat
+]
+
 /**
  * What I hold to: one value per screen. The stage pins, a single word fills it, and scrolling carries that word up
  * out of view while the next one rises in. Each value holds still for a while before it moves, so it reads as a
  * sequence of calm scenes rather than a feed. Under the word, one line lights up as you read; the small story beside
- * it settles in after. Nothing runs on a timer: every move follows the (already inertial) page scroll.
+ * it settles in after. A thin scope trace runs edge to edge under the word and changes shape with each value
+ * (calm swell, precise square, hungry sawtooth, fun beat) as you scroll. Every move follows the inertial page scroll.
  */
 export function Traits({ words, stories, label }: { words: [string, string][]; stories: [string, string][]; hints?: string[]; label: string }) {
   const box = useRef<HTMLElement>(null)
@@ -20,14 +30,58 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     const el = box.current!
     const stage = el.querySelector<HTMLElement>('.vals-stage')!
     const scenes = [...el.querySelectorAll<HTMLElement>('.val')]
+    const heads = scenes.map((s) => s.querySelector<HTMLElement>('.val-word')!)
+    const cv = el.querySelector<HTMLCanvasElement>('.vals-wave')!
+    const ctx = cv.getContext('2d')!
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    let raf = 0, seen = false, smooth = -1, shown = -1
+    let raf = 0, seen = false, smooth = -1, shown = -1, W = 0, H = 0, color = '#ff3b30'
+    // where the scope line sits in each scene: in the gap under that scene's word (layout only, transforms ignored)
+    let rows: number[] = []
+
+    const resize = () => {
+      const dpr = Math.min(2, devicePixelRatio)
+      W = stage.clientWidth; H = stage.clientHeight
+      cv.width = W * dpr; cv.height = H * dpr
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      color = getComputedStyle(stage).getPropertyValue('--orange').trim() || color
+      rows = heads.map((h) => h.offsetTop + h.offsetHeight + parseFloat(getComputedStyle(h.parentElement!).rowGap || '0') / 2)
+    }
+    const ro = new ResizeObserver(resize)
+    ro.observe(stage)
+    resize()
+
+    const draw = (pos: number, t: number, kick: number) => {
+      ctx.clearRect(0, 0, W, H)
+      const i = Math.min(n - 1, Math.floor(pos)), f = pos - i, j = Math.min(n - 1, i + 1)
+      const a = waves[i % waves.length], b = waves[j % waves.length]
+      const y0 = rows[i] + (rows[j] - rows[i]) * f
+      // the trace dips while one value hands over to the next, and breathes a little with the scroll's speed
+      const amp = Math.min(H * 0.035, 30) * (1 - Math.sin(Math.PI * f) * 0.55) * (1 + kick)
+      const fade = ctx.createLinearGradient(0, 0, W, 0)
+      fade.addColorStop(0, 'transparent'); fade.addColorStop(0.12, color); fade.addColorStop(0.88, color); fade.addColorStop(1, 'transparent')
+      ctx.strokeStyle = fade
+      ctx.lineJoin = ctx.lineCap = 'round'
+      for (const [width, alpha] of [[7, 0.1], [1.5, 0.9]] as const) {
+        ctx.globalAlpha = alpha
+        ctx.lineWidth = width
+        ctx.beginPath()
+        for (let px = 0; px <= W; px += 2) {
+          const x = px / W
+          const y = y0 - (a(x, t) * (1 - f) + b(x, t) * f) * amp
+          if (px) ctx.lineTo(px, y)
+          else ctx.moveTo(px, y)
+        }
+        ctx.stroke()
+      }
+      ctx.globalAlpha = 1
+    }
 
     const frame = () => {
       const r = el.getBoundingClientRect(), vh = innerHeight
       // a short hold before the first move and after the last one
       const span = Math.max(1, r.height - vh * 1.4)
       const target = clamp(((-r.top - vh * 0.15) / span) * (n - 1), 0, n - 1)
+      const kick = smooth < 0 || still ? 0 : Math.min(0.6, Math.abs(target - smooth) * 3)
       smooth = smooth < 0 || still ? target : smooth + (target - smooth) * 0.2
       // each value holds for the first 40% of its stretch, then eases into the next one
       const i = Math.floor(smooth), f = smooth - i
@@ -44,6 +98,8 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
         s.style.setProperty('--note', ease((smooth - k + 0.1) / (last ? 0.1 : 0.35)).toFixed(4))
         s.style.visibility = Math.abs(d) >= 1 ? 'hidden' : ''
       })
+      // the trace drifts slowly on its own and slides along as you scroll
+      draw(pos, still ? 0 : performance.now() / 9000 + smooth * 0.6, kick)
       const a = Math.round(pos)
       if (a !== shown) setActive((shown = a))
       raf = seen ? requestAnimationFrame(frame) : 0
@@ -54,12 +110,13 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
     })
     io.observe(el)
     frame()
-    return () => { io.disconnect(); cancelAnimationFrame(raf) }
+    return () => { io.disconnect(); ro.disconnect(); cancelAnimationFrame(raf) }
   }, [n])
 
   return (
     <section ref={box} className="vals" aria-label={label} style={{ height: `${(n - 1) * 115 + 140}vh` }}>
       <div className="vals-stage">
+        <canvas className="vals-wave" aria-hidden />
         <header className="vals-top">
           <p className="vals-kicker">{label}</p>
           <p className="vals-count" aria-hidden>
@@ -72,7 +129,9 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
 
         {words.map(([word, line], k) => {
           const story = stories[k]
-          const parts = line.split(' ')
+          const parts = splitMarks(line)
+          // "02.14 · production server down": the time is the stamp, the rest its caption
+          const [when, ...about] = (story?.[0] ?? '').split(' · ')
           return (
             <article key={word} className="val" aria-hidden={k !== active}>
               <h3 className="val-word">
@@ -85,12 +144,19 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
               </h3>
               <div className="val-foot">
                 <p className="val-line" style={{ '--wn': parts.length } as CSSProperties}>
-                  {parts.map((w, j) => <span key={j} style={{ '--w': j } as CSSProperties}>{w} </span>)}
+                  {parts.map(({ word: w, accent }, j) => (
+                    <span key={j} className={accent ? 'val-key' : undefined} style={{ '--w': j } as CSSProperties}>{w} </span>
+                  ))}
                 </p>
                 {story && (
                   <div className="val-note">
-                    <p className="val-when">{story[0]}</p>
-                    <p className="val-story">{story[1].replace(/\*/g, '')}</p>
+                    <p className="val-when">
+                      <span className="val-time">{when}</span>
+                      {about.length > 0 && <span className="val-tag">{about.join(' · ')}</span>}
+                    </p>
+                    <p className="val-story">
+                      {splitMarks(story[1]).map(({ word: w, accent }, j) => accent ? <em key={j}>{w} </em> : `${w} `)}
+                    </p>
                   </div>
                 )}
               </div>
