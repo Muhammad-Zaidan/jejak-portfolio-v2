@@ -69,6 +69,26 @@ export const liveSites: Site[] = [
       en: 'A PID control simulator with an oscilloscope, ready-made plants and a disturbance button.',
     },
   },
+  {
+    name: 'SiVi',
+    url: 'https://sivi-eta.vercel.app',
+    icon: '/live/sivi.svg',
+    tag: { id: 'CV rapi tanpa ribet', en: 'A tidy CV, no hassle' },
+    desc: {
+      id: 'Jawab pertanyaan singkat, impor dari LinkedIn, lalu unduh CV ATS atau kreatif dalam PDF atau Word. Tanpa akun.',
+      en: 'Answer a few short questions or import from LinkedIn, then download an ATS or creative CV as PDF or Word. No account.',
+    },
+  },
+  {
+    name: 'Cetakan',
+    url: 'https://manuscript-by-example.vercel.app',
+    icon: '/live/cetakan.svg',
+    tag: { id: 'Satu contoh format, naskah ikut', en: 'One sample, your text follows' },
+    desc: {
+      id: 'Pelajari format dari satu dokumen contoh, lalu cetak ulang tulisanmu persis seperti itu. Tanpa AI, gratis.',
+      en: 'Learn the format from one sample document, then reprint your writing to match it exactly. No AI, free.',
+    },
+  },
 ]
 
 const host = (url: string) => url.replace(/^https?:\/\//, '').replace(/\/$/, '')
