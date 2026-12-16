@@ -8,10 +8,6 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').re
 
 const hint = { id: 'Ketuk lagi untuk membuka', en: 'Tap again to open' }
 
-/** How a card shows its description. Picked with ?gaya= while the owner compares them; "ketik" otherwise. */
-type Style = 'ketik' | 'sapu' | 'buka'
-const styles: Style[] = ['ketik', 'sapu', 'buka']
-
 /** Types the text out a character or two at a time while `on`; shows it whole for people who ask for less motion. */
 function TypeOut({ text, on }: { text: string; on: boolean }) {
   const [n, setN] = useState(0)
@@ -37,20 +33,14 @@ function TypeOut({ text, on }: { text: string; on: boolean }) {
 
 /**
  * The live-sites grid, a shelf of apps: each card shows the app's own icon, its name and a short line. Point at a
- * card (or focus it) and its description comes up in one of three ways (see `Style`); on a touch screen the first
+ * card (or focus it) and the card turns into a small terminal that types its description out; on a touch screen the first
  * tap shows the description and the second opens the site. The list, descriptions included, is edited in
  * /admin/site; a site saved without an icon gets a tile with its first letter.
  */
 export function Live({ lang, open, sites }: { lang: Locale; open: string; sites: LiveSite[] }) {
-  const [style, setStyle] = useState<Style>('ketik')
   const [hover, setHover] = useState<number | null>(null)
   const [shown, setShown] = useState<number | null>(null)
   const grid = useRef<HTMLUListElement>(null)
-
-  useEffect(() => {
-    const g = new URLSearchParams(location.search).get('gaya') as Style | null
-    if (g && styles.includes(g)) setStyle(g)
-  }, [])
 
   // A tap anywhere outside the grid puts the open card back.
   useEffect(() => {
@@ -71,7 +61,7 @@ export function Live({ lang, open, sites }: { lang: Locale; open: string; sites:
   }
 
   return (
-    <ul className={`live-grid live-${style}`} ref={grid}>
+    <ul className="live-grid" ref={grid}>
       {sites.map((s, i) => {
         const tag = s.tag[lang] || s.tag.id || s.tag.en
         const desc = s.desc[lang] || s.desc.id || s.desc.en
@@ -104,24 +94,14 @@ export function Live({ lang, open, sites }: { lang: Locale; open: string; sites:
               <span className="live-host"><span className="live-dot" aria-hidden />{host(s.url)}</span>
               {desc && (
                 <span className="live-more" aria-hidden>
-                  {style === 'ketik' ? (
-                    <>
-                      <span className="live-prompt">~/{slug(s.name)} $ cat {lang === 'en' ? 'about' : 'tentang'}.txt</span>
-                      <span className="live-desc"><TypeOut text={desc} on={on} /></span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="live-more-name">{s.name}</span>
-                      <span className="live-desc">{desc}</span>
-                    </>
-                  )}
+                  <span className="live-prompt">~/{slug(s.name)} $ cat {lang === 'en' ? 'about' : 'tentang'}.txt</span>
+                  <span className="live-desc"><TypeOut text={desc} on={on} /></span>
                   <span className="live-more-foot">
                     <span className="live-more-host">{host(s.url)} ↗</span>
                     <span className="live-more-tap">{hint[lang === 'en' ? 'en' : 'id']}</span>
                   </span>
                 </span>
               )}
-              {style === 'sapu' && <span className="live-scan" aria-hidden />}
             </a>
           </li>
         )
