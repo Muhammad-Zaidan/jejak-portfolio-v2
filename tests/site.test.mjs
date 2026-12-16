@@ -37,9 +37,28 @@ test('live sites: nothing saved means defaults, saved rows are cleaned', async (
     { name: 'No url', url: 'ftp://x' },
     { name: '', url: 'https://x.dev' },
   ])
-  assert.equal(rest.length, 0)
+  // a bad address is dropped but the row stays as "not online yet"; a row with no name goes
+  assert.deepEqual(rest.map((r) => [r.name, r.url]), [['No url', '']])
   assert.equal(a.name, 'SiVi')
   assert.equal(a.icon, '')
   assert.deepEqual(a.tag, { id: 'CV', en: '' })
   assert.equal(cleanLive([{ name: 'A', url: 'https://a.dev', icon: '/live/a.svg' }])[0].icon, '/live/a.svg')
+})
+
+test('live rows without an address are kept for the admin but hidden until the defaults give one', async () => {
+  const { cleanLive, onlineLive } = await import('../src/lib/site.ts')
+  const saved = cleanLive([
+    { name: 'A', url: 'https://a.app', icon: '', tag: {}, desc: {} },
+    { name: 'Soon', url: '', icon: '', repo: 'https://github.com/x/soon', tag: {}, desc: {} },
+    { name: 'Gone', url: 'javascript:alert(1)', icon: '', repo: 'https://evil.example/x', tag: {}, desc: {} },
+  ])
+  assert.deepEqual(saved.map((r) => r.name), ['A', 'Soon', 'Gone'])
+  assert.equal(saved[1].repo, 'https://github.com/x/soon')
+  assert.equal(saved[2].url, '')
+  assert.equal(saved[2].repo, undefined)
+  const blankDefaults = [{ name: 'Soon', url: '', icon: '', tag: { id: '', en: '' }, desc: { id: '', en: '' } }]
+  assert.deepEqual(onlineLive(saved, blankDefaults).map((r) => r.name), ['A'])
+  const liveDefaults = [{ ...blankDefaults[0], url: 'https://soon.app' }]
+  assert.deepEqual(onlineLive(saved, liveDefaults).map((r) => r.url), ['https://a.app', 'https://soon.app'])
+  assert.deepEqual(onlineLive(null, liveDefaults).map((r) => r.name), ['Soon'])
 })

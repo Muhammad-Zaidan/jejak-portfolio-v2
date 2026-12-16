@@ -3,7 +3,8 @@ import type { LiveSite } from './site'
 /**
  * The built-in list of sites that are already online, each with its own app icon (saved in public/live, so the grid
  * never depends on the other sites being up). The home page shows this until the owner saves a list in /admin/site;
- * the admin form starts from it too, so the first save keeps every site.
+ * the admin form starts from it too, so the first save keeps every site. A row with url '' is prepared but not online
+ * yet: it stays hidden everywhere until its address is filled in, here or in the admin.
  */
 export const defaultLive: LiveSite[] = [
   {
@@ -85,7 +86,8 @@ export const defaultLive: LiveSite[] = [
       id: 'Kasih satu dokumen contoh, Cetakan meniru formatnya ke tulisanmu. Tanpa AI, gratis.',
       en: 'Give it one sample document and Cetakan copies its format onto your text. No AI, free.',
     },
-  },  {
+  },
+  {
     name: 'KOMPAK Manual',
     url: 'https://kompak-manual.vercel.app',
     icon: '/live/kompak.png',
@@ -93,6 +95,39 @@ export const defaultLive: LiveSite[] = [
     desc: {
       id: 'Buku manual SCADA pengolahan air limbah dari tim KOMPAK Polban. 10 bab, bisa dicari, ada versi Inggris.',
       en: 'The manual for the KOMPAK team\'s wastewater SCADA at Polban. 10 chapters, searchable, in Indonesian and English.',
+    },
+  },
+  {
+    name: 'Postoko',
+    url: '',
+    icon: '/live/postoko.svg',
+    repo: 'https://github.com/Muhammad-Zaidan/postoko',
+    tag: { id: 'Link toko jadi konten Instagram', en: 'A shop link into Instagram posts' },
+    desc: {
+      id: 'Tempel link toko Tokopedia atau Shopee, keluar post Instagram, caption dari data asli produk, dan website toko satu file. Tanpa daftar.',
+      en: 'Paste a Tokopedia or Shopee shop link and get Instagram posts, captions from real product data, and a one-file shop website. No sign-up.',
+    },
+  },
+  {
+    name: 'Jejak Undangan',
+    url: '',
+    icon: '/live/jejak-undangan.png',
+    repo: 'https://github.com/Muhammad-Zaidan/jejak-undangan',
+    tag: { id: 'Undangan nikah, susun sendiri', en: 'A wedding invite you build yourself' },
+    desc: {
+      id: 'Susun undangan pernikahan dari blok: sampul, hitung mundur, galeri, RSVP. Tiap tamu dapat tautan bernama dan QR untuk check-in. Gratis, open source.',
+      en: 'Build a wedding invitation from blocks: cover, countdown, gallery, RSVP. Every guest gets a named link and a check-in QR. Free and open source.',
+    },
+  },
+  {
+    name: 'PINsight',
+    url: '',
+    icon: '/live/pinsight.svg',
+    repo: 'https://github.com/Muhammad-Zaidan/pinsight',
+    tag: { id: 'Menebak PIN dari gerak jari', en: 'Guessing a PIN from a fingertip' },
+    desc: {
+      id: 'Kamera membaca ketukan jari di keypad cetak lalu menebak PIN-nya. Nyalakan mode pertahanan, tebakannya runtuh. Studi keamanan, pakai PIN uji sendiri.',
+      en: 'A camera reads taps on a printed keypad and guesses the PIN. Turn on defence mode and the guesses fall apart. A security study, with your own test PIN.',
     },
   },
 ]

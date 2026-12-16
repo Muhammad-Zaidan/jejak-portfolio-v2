@@ -212,6 +212,63 @@ export const defaultStories: Story[] = [
     year: '',
     image: '',
   },
+  {
+    key: 'live:postoko',
+    role: blank,
+    problem: P(
+      'Penjual di Tokopedia dan Shopee harus menyalin foto, harga, dan deskripsi satu per satu kalau mau jualan juga di Instagram.',
+      'Sellers on Tokopedia and Shopee copy photos, prices and descriptions one by one when they also want to sell on Instagram.',
+    ),
+    approach: P(
+      'Tempel link toko, data produk diambil otomatis, lalu jadi post dalam tiga ukuran, caption dengan empat gaya bahasa, dan website toko satu file.',
+      'Paste the shop link, the product data is fetched for you, then it becomes posts in three sizes, captions in four tones and a one-file shop website.',
+    ),
+    result: P(
+      'Satu link toko jadi bahan promosi siap unggah. Gratis, tanpa daftar, tanpa AI berbayar.',
+      'One shop link becomes promotion ready to post. Free, no sign-up, no paid AI.',
+    ),
+    stack: 'React, Vite, Vercel Functions',
+    year: '',
+    image: '',
+  },
+  {
+    key: 'live:jejak-undangan',
+    role: blank,
+    problem: P(
+      'Undangan digital biasanya template kaku berbayar, dan daftar tamu serta RSVP tetap diurus di tempat lain.',
+      'Digital invitations are usually rigid paid templates, while the guest list and RSVPs are still handled somewhere else.',
+    ),
+    approach: P(
+      'Editor seret dan lepas dengan 19 jenis blok, tautan pribadi per tamu, impor tamu dari Excel, kirim lewat WhatsApp, RSVP, dan QR check-in.',
+      'A drag-and-drop editor with 19 block types, a personal link per guest, guest import from Excel, sending by WhatsApp, RSVPs and QR check-in.',
+    ),
+    result: P(
+      'Dari menyusun undangan sampai menyambut tamu di pintu, semua di satu tempat. Gratis dan open source.',
+      'From building the invitation to greeting guests at the door, all in one place. Free and open source.',
+    ),
+    stack: 'Next.js, Puck, Supabase',
+    year: '',
+    image: '',
+  },
+  {
+    key: 'live:pinsight',
+    role: blank,
+    problem: P(
+      'Orang mengira PIN aman selama angkanya tidak terlihat, padahal gerak jari saja sudah membocorkan banyak.',
+      'People assume a PIN is safe as long as the digits stay hidden, yet finger movement alone gives a lot away.',
+    ),
+    approach: P(
+      'Pelacakan tangan dari kamera, homografi ke keypad cetak, lalu mesin geometri dan jaringan saraf kecil yang menebak lima PIN teratas.',
+      'Hand tracking from the camera, a homography onto a printed keypad, then a geometric engine and a small neural net that guess the top five PINs.',
+    ),
+    result: P(
+      'Serangannya terlihat nyata, dan mode keypad acak menunjukkan cara menangkalnya. Diuji hanya dengan PIN uji sendiri.',
+      'The attack shows up clearly, and the shuffled keypad mode shows how to stop it. Tested only with my own test PIN.',
+    ),
+    stack: 'React, MediaPipe, JavaScript',
+    year: '',
+    image: '',
+  },
 ]
 
 export const defaultPreset: Preset = {
@@ -221,7 +278,8 @@ export const defaultPreset: Preset = {
   target: '',
   pitch: '',
   blocks: [...blockIds],
-  picks: defaultStories.map((s) => s.key),
+  // the four that are online today; the rest of defaultStories wait until their sites are live and picked in the admin
+  picks: ['live:laddercircus', 'live:kendalilab', 'live:pid-simulator', 'live:kompak-manual'],
 }
 
 /** Saved presets, or the built-in one when none are saved. */

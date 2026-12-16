@@ -5,6 +5,7 @@ import { LogoMark } from '@/components/logo'
 import { getPdf, getSite, listProjects, tr, shownTags } from '@/lib/content'
 import { dict, site as env } from '@/lib/i18n'
 import { defaultLive } from '@/lib/live'
+import { onlineLive } from '@/lib/site'
 import { liveKey, presetsOf, rows, say, skillGroups, storiesOf, type BlockId, type Preset, type Story } from '@/lib/pdf'
 import { Toolbar } from '../toolbar'
 
@@ -15,21 +16,21 @@ const L = {
   id: {
     folio: 'Portofolio', for: 'Untuk posisi', index: 'Isi', sheet: 'Lembar', profile: 'Profil', values: 'Nilai yang saya pegang',
     experience: 'Pengalaman', education: 'Pendidikan', skills: 'Keahlian', project: 'Proyek', problem: 'Masalah', approach: 'Cara',
-    result: 'Hasil', role: 'Peran', year: 'Tahun', stack: 'Alat', link: 'Tautan', more: 'Yang juga sudah online',
+    result: 'Hasil', role: 'Peran', year: 'Tahun', stack: 'Alat', link: 'Tautan', code: 'Kode', more: 'Yang juga sudah online',
     moreSub: 'Aplikasi lain yang bisa dibuka dan dicoba sekarang.', close: 'Penutup', web: 'Versi lengkap dan terbaru',
     cover: 'Sampul', live: 'Live', moreClose: 'Laman lain dan kontak',
   },
   en: {
     folio: 'Portfolio', for: 'For the role of', index: 'Contents', sheet: 'Sheet', profile: 'Profile', values: 'What I hold to',
     experience: 'Experience', education: 'Education', skills: 'Skills', project: 'Project', problem: 'Problem', approach: 'Approach',
-    result: 'Result', role: 'Role', year: 'Year', stack: 'Tools', link: 'Link', more: 'Also online',
+    result: 'Result', role: 'Role', year: 'Year', stack: 'Tools', link: 'Link', code: 'Code', more: 'Also online',
     moreSub: 'Other apps to open and try right now.', close: 'Closing', web: 'Full and latest version',
     cover: 'Cover', live: 'Live', moreClose: 'More apps and contact',
   },
 }
 
 /** A project the PDF can show: a live app or a project article. */
-type Item = { key: string; kind: 'live' | 'entry'; name: string; tag: string; desc: string; url: string; icon: string; cover: string; tags: string[]; year: string }
+type Item = { key: string; kind: 'live' | 'entry'; name: string; tag: string; desc: string; url: string; repo: string; icon: string; cover: string; tags: string[]; year: string }
 
 const host = (u: string) => u.replace(/^https?:\/\//, '').replace(/\/$/, '')
 /** *word* marks the accent words in the owner's copy. */
@@ -43,13 +44,13 @@ async function load(slug: string | undefined) {
   const lang = preset.lang
   const [site, projects] = await Promise.all([getSite(lang), listProjects()])
   const items = new Map<string, Item>()
-  for (const s of site.live ?? defaultLive)
-    items.set(liveKey(s.name), { key: liveKey(s.name), kind: 'live', name: s.name, tag: say(s.tag, lang), desc: say(s.desc, lang), url: s.url, icon: s.icon, cover: '', tags: [], year: '' })
+  for (const s of onlineLive(site.live, defaultLive))
+    items.set(liveKey(s.name), { key: liveKey(s.name), kind: 'live', name: s.name, tag: say(s.tag, lang), desc: say(s.desc, lang), url: s.url, repo: s.repo ?? '', icon: s.icon, cover: '', tags: [], year: '' })
   for (const e of projects) {
     const key = `entry:${e.id}`
     items.set(key, {
       key, kind: 'entry', name: tr(e, 'title', lang), tag: tr(e, 'excerpt', lang), desc: tr(e, 'excerpt', lang),
-      url: `${env.url}/${lang}/writing/${e.slug ?? ''}`, icon: '', cover: e.cover_url ?? '', tags: shownTags(e),
+      url: `${env.url}/${lang}/writing/${e.slug ?? ''}`, repo: '', icon: '', cover: e.cover_url ?? '', tags: shownTags(e),
       year: e.published_at ? e.published_at.slice(0, 4) : '',
     })
   }
@@ -344,6 +345,12 @@ function ProjectSheet({ lang, item, story, n }: { lang: Lang; item: Item; story?
           <dt>{l.link}</dt>
           <dd><a href={item.url}>{host(item.url)} ↗</a></dd>
         </div>
+        {item.repo && (
+          <div className="spec-link">
+            <dt>{l.code}</dt>
+            <dd><a href={item.repo}>{host(item.repo).replace(/^github\.com\//, 'github/')} ↗</a></dd>
+          </div>
+        )}
       </dl>
     </div>
   )

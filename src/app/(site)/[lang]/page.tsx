@@ -8,6 +8,7 @@ import { Traits } from '@/components/traits'
 import { Talk } from '@/components/talk'
 import { Live } from '@/components/live'
 import { defaultLive } from '@/lib/live'
+import { onlineLive } from '@/lib/site'
 import { Preloader } from '@/components/preloader'
 import { Scrub } from '@/components/scrub'
 import { Process } from '@/components/process'
@@ -129,10 +130,10 @@ export default async function Home({ params }: PageProps<'/[lang]'>) {
         )}
 
         {/* Sites that are already online: a grid of cards, each opening the site itself. */}
-        {shown('live') && (site.live ?? defaultLive).length > 0 && (
+        {shown('live') && onlineLive(site.live, defaultLive).length > 0 && (
         <Chapter id="live" label={h.live}>
           <p className="rise max-w-[30ch] text-[clamp(1.35rem,2.4vw,2rem)] leading-[1.25]">{h.liveIntro}</p>
-          <Live lang={lang} open={h.liveOpen} sites={site.live ?? defaultLive} />
+          <Live lang={lang} open={h.liveOpen} sites={onlineLive(site.live, defaultLive)} />
         </Chapter>
         )}
 

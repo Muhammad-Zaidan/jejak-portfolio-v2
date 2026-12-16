@@ -17,7 +17,7 @@ export default async function PdfSettings({ searchParams }: PageProps<'/admin/pd
   const d: SiteData = row?.data ?? {}
   const pdf = cleanPdf(d.pdf)
   const candidates: Candidate[] = [
-    ...(cleanLive(d.live) ?? defaultLive).map((s) => ({ key: liveKey(s.name), name: s.name, icon: s.icon, note: 'Laman live' })),
+    ...(cleanLive(d.live) ?? defaultLive).map((s) => ({ key: liveKey(s.name), name: s.name, icon: s.icon, note: s.url ? 'Laman live' : 'Laman live, belum tampil di PDF sampai alamatnya diisi' })),
     ...(entries ?? []).map((x) => ({
       key: `entry:${x.id}`,
       name: x.title_id || x.title_en || 'Tanpa judul',
