@@ -15,7 +15,8 @@ const waves: ((x: number, t: number) => number)[] = [
 /**
  * The "Who" story: one trait per screen, each set in its own voice (calm in a quiet serif, precise in mono, hungry
  * huge and loud, fun bouncing letter by letter), with an electric signal running edge to edge behind it that changes
- * shape as the visitor scrolls. The stage reads like a scope: a graticule behind the signal, an index of every trait
+ * shape as the visitor scrolls. Nothing switches on a timer: every move is scrubbed to the scroll and eased, so the
+ * letters rise, the line lights up and the note drifts at its own pace while the page glides. The stage reads like a scope: a graticule behind the signal, an index of every trait
  * along the top that fills as you scroll (and jumps when tapped), the word low on the left, its field note in a card.
  */
 export function Traits({ words, stories, hints, label }: { words: [string, string][]; stories: [string, string][]; hints: string[]; label: string }) {
@@ -49,17 +50,33 @@ export function Traits({ words, stories, hints, label }: { words: [string, strin
     ro.observe(cv)
     resize()
 
+    const cards = [...el.querySelectorAll<HTMLElement>('.trait')]
+    const ease = (v: number) => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c) }
     const frame = (now: number) => {
       const t = calm ? 0 : now / 1000
       const r = el.getBoundingClientRect()
       const target = Math.min(n - 0.001, Math.max(0, (-r.top / Math.max(1, r.height - innerHeight)) * n))
-      smooth += (target - smooth) * 0.1
+      // a soft follow, so everything glides after the scroll instead of snapping to it
+      smooth = calm ? target : smooth + (target - smooth) * 0.085
       el.style.setProperty('--tp', smooth.toFixed(3))
+      // every trait reads its own place in the scroll: p runs -0.5..0.5 across its screen, 0 in the middle.
+      // enter and leave are eased 0..1, read paces the line word by word, v is how present the trait is.
+      cards.forEach((c, k) => {
+        const p = smooth - (k + 0.5)
+        const enter = k === 0 && p < 0 ? 1 : ease((p + 0.62) / 0.42)
+        const leave = k === n - 1 && p > 0 ? 0 : ease((p - 0.18) / 0.44)
+        const read = k === 0 && p < 0 ? 1 : ease((p + 0.5) / 0.5)
+        c.style.setProperty('--p', Math.max(-1, Math.min(1, p)).toFixed(4))
+        c.style.setProperty('--enter', enter.toFixed(4))
+        c.style.setProperty('--leave', leave.toFixed(4))
+        c.style.setProperty('--read', read.toFixed(4))
+        c.style.setProperty('--v', (enter * (1 - leave)).toFixed(4))
+      })
       const i = Math.floor(smooth), frac = smooth - i
       const s = Math.min(n - 1, Math.floor(target))
       if (s !== shown) setActive((shown = s))
-      // hold each signal, then morph to the next over the last third of its screen
-      const k = Math.max(0, (frac - 0.66) / 0.34), mix = k * k * (3 - 2 * k)
+      // hold each signal, then morph to the next over the second half of its screen
+      const k = Math.max(0, (frac - 0.5) / 0.5), mix = k * k * (3 - 2 * k)
       const a = waves[i % waves.length], b = waves[Math.min(n - 1, i + 1) % waves.length]
 
       ctx.clearRect(0, 0, W, H)
@@ -160,12 +177,20 @@ export function Traits({ words, stories, hints, label }: { words: [string, strin
                 onPointerLeave={() => (holding.current = false)}
                 onMouseEnter={() => egg === 1 && act()}
               >
-                {[...word].map((ch, j) => (
-                  <span key={j} style={{ '--i': j, '--r': `${((j * 137 + burst * 61) % 90) - 45}deg`, '--x': `${((j * 53 + burst * 29) % 80) - 40}px`, '--y': `${((j * 71 + burst * 17) % 60) - 50}px` } as CSSProperties}>{ch}</span>
-                ))}
+                {/* the letters rise out of a mask as the trait scrolls in, and lift away as it scrolls out */}
+                <span className="trait-mask">
+                  {[...word].map((ch, j) => (
+                    <span key={j} style={{ '--i': j, '--r': `${((j * 137 + burst * 61) % 90) - 45}deg`, '--x': `${((j * 53 + burst * 29) % 80) - 40}px`, '--y': `${((j * 71 + burst * 17) % 60) - 50}px` } as CSSProperties}>{ch}</span>
+                  ))}
+                </span>
                 {egg === 1 && ruler && <span className="trait-ruler" aria-hidden>{ruler}</span>}
               </button>
-              <p className="trait-line">{line}</p>
+              {/* the line lights up word by word as you read down the scroll */}
+              <p className="trait-line" style={{ '--wn': line.split(' ').length } as CSSProperties}>
+                {line.split(' ').map((w, k) => (
+                  <span key={k} style={{ '--w': k } as CSSProperties}>{w} </span>
+                ))}
+              </p>
               {/* a field note in the opposite corner: where and when, the moment itself (key phrases set heavier), the hint */}
               <div className="trait-note">
                 {stories[i] && (
