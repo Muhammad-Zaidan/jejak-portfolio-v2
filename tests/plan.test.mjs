@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { allowances, averageSpend, beforeNextPay, debtDues, debtMatches, dueBetween, goalOutlook, nextDue, incomeBetween, plan, planFrom } from '../src/lib/plan.ts'
+import { allowances, averageSpend, beforeNextPay, debtDues, debtMatches, dueBetween, goalOutlook, nextDue, incomeBetween, plan, planFrom, sureMatches } from '../src/lib/plan.ts'
 
 const stipend = { amount: 3500000, day: 25, starts: '2026-01-01', ends: '2027-02-25' }
 
@@ -135,4 +135,18 @@ test('goals land on the first day they can be bought without stranding later bil
   assert.equal(o.short, 10600000 - (3 * 3500000 - 1000000))
   const slower = goalOutlook(p, [stipend], debts, today, 10000)
   assert.equal(slower.short, o.short + 79 * 10000)
+})
+
+test('a bill is settled without asking only when nothing else fits', () => {
+  const d = (id, monthly, next, left = 6) => ({ id, monthly, day: +next.slice(8), left, next })
+  const t = (id, amount, date) => ({ id, amount, date })
+  const ids = (debts, txs) => sureMatches(debts, txs).map((m) => `${m.debt.id}:${m.tx.id}`)
+  const kredivo = d('kredivo', '605970.00', '2027-01-12')
+  assert.deepEqual(ids([kredivo], [t('a', '605970.00', '2027-01-10')]), ['kredivo:a'])
+  assert.deepEqual(ids([kredivo], [t('a', 605970, '2027-01-19')]), ['kredivo:a']) // a week late
+  assert.deepEqual(ids([kredivo], [t('a', 605970, '2026-12-25')]), []) // too early: last month's
+  assert.deepEqual(ids([kredivo], [t('a', 605970, '2027-01-10'), t('b', 605970, '2027-01-11')]), []) // which one?
+  assert.deepEqual(ids([d('x', 54590, '2027-01-01'), d('y', 54590, '2027-01-07')], [t('a', 54590, '2027-01-02')]), []) // which bill?
+  assert.deepEqual(ids([d('x', 50000, '2027-01-01')], [t('a', 50000, '2027-01-01')]), []) // a round amount could be anything
+  assert.deepEqual(ids([d('x', 54590, '2027-01-01', 0)], [t('a', 54590, '2027-01-01')]), [])
 })

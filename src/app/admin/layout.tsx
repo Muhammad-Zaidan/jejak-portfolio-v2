@@ -1,12 +1,15 @@
 import type { Metadata, Viewport } from 'next'
 import Link from 'next/link'
+import { connection } from 'next/server'
 import { Suspense } from 'react'
 import '../globals.css'
 import { fontVars } from '../fonts'
 import { Logo } from '@/components/logo'
 import { signOut } from './actions'
 import { AdminNav } from './nav'
-import { CommandPalette } from './command'
+import { CommandPalette, PaletteButton } from './command'
+import { Pwa } from './pwa'
+import { configured, sessionDb } from '@/lib/supabase'
 import { TabBar } from './tabbar'
 import { Instant } from './instant'
 import { ThemeScript, ThemeToggle } from '@/components/theme'
@@ -23,6 +26,13 @@ export const viewport: Viewport = { themeColor: '#0c0b0b', viewportFit: 'cover',
 // Private and per-request anyway: skip instant-navigation shells for the back office.
 export const instant = false
 
+/** The box knows the wallets by name, so "kopi 25rb cash" is read right. Signed out, row level security returns none. */
+async function Palette() {
+  await connection() // per request, like every admin page
+  const { data } = configured ? await (await sessionDb()).from('accounts').select('name').order('name') : { data: null }
+  return <CommandPalette accounts={(data ?? []).map((a) => a.name as string)} />
+}
+
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   return (
     <html lang="id" className={fontVars} suppressHydrationWarning>
@@ -30,16 +40,20 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
         <ThemeScript />
       </head>
       <body className="v2 admin min-h-dvh">
-        <CommandPalette />
+        <Suspense>
+          <Palette />
+        </Suspense>
         <Suspense>
           <Instant />
         </Suspense>
+        <Pwa />
         <div className="admin-shell mx-auto grid max-w-[1320px] grid-cols-[minmax(0,1fr)] gap-8 px-4 py-6 sm:px-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-14">
           <aside className="admin-aside lg:sticky lg:top-6 lg:self-start">
             <Link href="/admin" className="inline-flex" aria-label="Admin">
               <Logo className="h-7" />
             </Link>
             <p className="note mt-1">Personal OS</p>
+            <PaletteButton />
             <Suspense>
               <AdminNav />
             </Suspense>

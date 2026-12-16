@@ -1,7 +1,9 @@
 // Bank notification emails → transactions. Reads only mail from known bank senders, newer than the last sync.
 import { htmlToText, matchRule, parseBankMail, SENDERS } from './bankmail'
+import { settleBills } from './bills'
 import { accessToken } from './google'
 import type { Db } from './owner'
+import { notify } from './push'
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me/messages'
 type Part = { mimeType: string; body?: { data?: string }; parts?: Part[] }
@@ -17,10 +19,32 @@ function body(p: Part): string {
 }
 
 /**
+ * The sync, watched: a failure is kept where the dashboard shows it and sent to the phone once, so money never goes
+ * missing in silence. The next success clears it.
+ */
+export async function syncBankMail(db: Db, opts: { force?: boolean } = {}) {
+  const mark = (error: string) => db.from('integrations').update({ error }).eq('provider', 'google')
+  try {
+    const r = await run(db, opts)
+    if (r.settled) {
+      await mark('')
+      if (r.settled.length) await notify(db, { title: 'Tagihan tercatat lunas', body: `${r.settled.join(', ')} (dari email bank)`, url: '/admin/finance/debts', tag: 'bills' })
+    }
+    return r
+  } catch (e) {
+    const body = (e as Error).message.slice(0, 300)
+    const { data: before } = await db.from('integrations').select('error').eq('provider', 'google').maybeSingle()
+    await mark(body)
+    if (before && !before.error) await notify(db, { title: 'Sinkron email bank gagal', body, url: '/admin/devices', tag: 'mail-sync' })
+    throw e
+  }
+}
+
+/**
  * Fetches new bank emails and records each as a transaction. One with a matching rule is filed and named by it;
  * the rest land unreviewed, for the "Perlu judul" list. Safe to run repeatedly: the email id is the external id.
  */
-export async function syncBankMail(db: Db, opts: { force?: boolean } = {}) {
+async function run(db: Db, opts: { force?: boolean }) {
   const { data: g } = await db.from('integrations').select('scopes, synced_at').eq('provider', 'google').maybeSingle()
   if (!g || !g.scopes.includes('gmail.readonly')) return { skipped: 'not-connected' as const }
   if (!opts.force && g.synced_at && Date.now() - Date.parse(g.synced_at) < 10 * 60e3) return { skipped: 'recent' as const }
@@ -71,6 +95,7 @@ export async function syncBankMail(db: Db, opts: { force?: boolean } = {}) {
   }
 
   let added = 0, unclear = 0
+  const spent: string[] = []
   for (const id of fresh) {
     const res = await fetch(`${API}/${id}?format=full`, auth)
     if (!res.ok) continue
@@ -89,7 +114,7 @@ export async function syncBankMail(db: Db, opts: { force?: boolean } = {}) {
         continue
       }
     }
-    const { error } = await db.from('transactions').insert({
+    const { data: row, error } = await db.from('transactions').insert({
       date,
       amount: p.amount,
       account_id: await accountFor(p.bank),
@@ -99,10 +124,11 @@ export async function syncBankMail(db: Db, opts: { force?: boolean } = {}) {
       source: 'email',
       external_id: `gmail:${id}`,
       reviewed: !!ruleOk,
-    })
+    }).select('id').maybeSingle()
     if (error && !/duplicate key/.test(error.message)) throw new Error(error.message)
     if (!error) (added++, ruleOk || unclear++)
+    if (row && p.kind === 'expense') spent.push(row.id)
   }
   await db.from('integrations').update({ synced_at: started.toISOString() }).eq('provider', 'google')
-  return { added, unclear }
+  return { added, unclear, settled: await settleBills(db, spent) }
 }

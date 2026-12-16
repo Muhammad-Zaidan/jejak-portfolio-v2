@@ -7,9 +7,9 @@ import { usePathname, useSearchParams } from 'next/navigation'
 export const groups = [
   { label: '', items: [['/admin', 'Hari ini']] },
   { label: 'Keuangan', items: [['/admin/finance', 'Arus kas & rencana'], ['/admin/finance/insights', 'Analisis'], ['/admin/finance/debts', 'Hutang'], ['/admin/finance/settings', 'Dompet & kategori']] },
-  { label: 'Pribadi', items: [['/admin/calendar', 'Kalender'], ['/admin/entries?kind=notes', 'Catatan']] },
+  { label: 'Pribadi', items: [['/admin/tasks', 'Tugas'], ['/admin/calendar', 'Kalender'], ['/admin/entries?kind=notes', 'Catatan']] },
   { label: 'Situs publik', items: [['/admin/entries', 'Tulisan'], ['/admin/entries?category=project', 'Proyek'], ['/admin/entries/categories', 'Kategori tulisan'], ['/admin/comments', 'Komentar'], ['/admin/messages', 'Pesan'], ['/admin/site', 'Tampilan situs']] },
-  { label: 'Akun', items: [['/admin/devices', 'Perangkat & koneksi']] },
+  { label: 'Akun', items: [['/admin/devices', 'Perangkat & koneksi'], ['/admin/data', 'Data & cadangan']] },
 ] as const satisfies readonly { label: string; items: readonly (readonly [string, string])[] }[]
 
 export const items = groups.flatMap((g): (readonly [string, string])[] => [...g.items])

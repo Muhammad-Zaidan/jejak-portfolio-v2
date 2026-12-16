@@ -8,14 +8,14 @@ import { ThemeToggle } from '@/components/theme'
 const icon = {
   today: <path d="M4 7h16M4 7v12h16V7M8 3v4m8-4v4M8 12h3" />,
   money: <path d="M3 7h18v12H3zM3 11h18M7 15h3" />,
-  chart: <path d="M4 20V10m6 10V4m6 16v-7m4 7H2" />,
+  task: <path d="M4 6.5 5.5 8 8.5 5M4 13l1.5 1.5 3-3M4 19.5 5.5 21l3-3M12 6.5h8M12 13h8M12 19.5h8" />,
   write: <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />,
 }
 const tabs = [
   ['/admin', 'Hari ini', icon.today],
+  ['/admin/tasks', 'Tugas', icon.task],
   ['/admin/finance', 'Uang', icon.money],
-  ['/admin/finance/insights', 'Analisis', icon.chart],
   ['/admin/entries', 'Tulisan', icon.write],
 ] as const
 

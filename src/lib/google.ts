@@ -8,6 +8,7 @@ export const SCOPES = [
   'email',
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/drive.file', // only the backup files this app makes itself
 ]
 export const googleConfigured = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
 export const callbackUrl = (origin: string) => `${origin}/admin/google/callback`

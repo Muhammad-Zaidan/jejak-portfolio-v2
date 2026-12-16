@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0c0b0b">
+<title>Offline · Personal OS</title>
+<style>
+  body { margin: 0; min-height: 100svh; padding: calc(2rem + env(safe-area-inset-top)) 1.25rem 2rem; box-sizing: border-box; background: #0c0b0b; color: #f1efea; font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 34rem; margin: auto; display: grid; gap: 1rem; }
+  h1 { margin: 0; font-size: 2.2rem; letter-spacing: -0.03em; }
+  p { margin: 0; color: #9b9891; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 7rem; padding: 0.9rem; border-radius: 1rem; border: 1px solid #f1efea24; background: #1a1a18; color: inherit; font: inherit; }
+  button, a { justify-self: start; padding: 0.7rem 1.3rem; border-radius: 99px; border: 0; background: #f1efea; color: #0c0b0b; font: inherit; text-decoration: none; }
+  a { background: none; color: inherit; border: 1px solid #f1efea24; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { padding: 0.6rem 0; border-top: 1px solid #f1efea24; white-space: pre-wrap; }
+</style>
+<main>
+  <h1>Tidak ada sinyal</h1>
+  <p>Tulis saja dulu. Catatan disimpan di perangkat ini dan terkirim sendiri begitu Personal OS terbuka lagi.</p>
+  <form>
+    <textarea name="text" aria-label="Catatan" placeholder="kopi 25rb, atau bayar kos besok" required></textarea>
+    <p></p>
+    <button>Simpan</button>
+  </form>
+  <section hidden><p>Menunggu sinyal</p><ul></ul></section>
+  <a href="/admin">Coba buka lagi</a>
+</main>
+<script>
+  // same list as src/app/admin/queue.ts
+  const KEY = 'os-queue'
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]') } catch { return [] } }
+  const show = () => {
+    const list = read()
+    document.querySelector('section').hidden = !list.length
+    document.querySelector('ul').replaceChildren(...list.map((w) => Object.assign(document.createElement('li'), { textContent: w.text })))
+  }
+  const two = (n) => String(n).padStart(2, '0')
+  document.querySelector('form').onsubmit = (e) => {
+    e.preventDefault()
+    const text = e.target.text.value.trim()
+    if (!text) return
+    const d = new Date()
+    localStorage.setItem(KEY, JSON.stringify([...read(), { id: crypto.randomUUID(), text, day: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, now: `${two(d.getHours())}:${two(d.getMinutes())}` }]))
+    e.target.reset()
+    show()
+  }
+  addEventListener('online', () => location.replace('/admin'))
+  show()
+</script>
+</html>
