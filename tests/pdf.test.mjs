@@ -44,3 +44,15 @@ test('CV lines split on | and skills on : and ,', () => {
     { group: '', items: ['C', 'Python'] },
   ])
 })
+
+test('the CV profile starts from the resume until a language is saved', async () => {
+  const { cleanPdf, defaultProfile, rows } = await import('../src/lib/pdf.ts')
+  const d = cleanPdf({})
+  assert.equal(d.profile.id.experience, defaultProfile.id.experience)
+  assert.ok(rows(d.profile.en.education).length === 2)
+  const saved = cleanPdf({ profile: { id: { experience: '', education: '', skills: '' } } })
+  assert.equal(saved.profile.id.experience, '')
+  assert.equal(saved.profile.en.skills, defaultProfile.en.skills)
+  // nothing private on a public page
+  assert.doesNotMatch(JSON.stringify(defaultProfile), /@|\+62|GPA|IPK/)
+})

@@ -104,6 +104,53 @@ const profile = (v: unknown): Profile => {
   return { experience: text(o.experience, 2000), education: text(o.education, 1200), skills: text(o.skills, 1600) }
 }
 
+/**
+ * The CV lines from the owner's resume (Dec 2026), used until a language's profile is saved in /admin/pdf. Contact
+ * details stay off: the page is public and the cover already lists the ones the site shows.
+ */
+export const defaultProfile: Record<Lang, Profile> = {
+  id: {
+    experience: [
+      'Magang | PT Solusi Intek Indonesia, Bekasi | 07/2026 – 12/2026 |',
+      'Operator Produksi (Magang) | PT Tera Data Indonusa (AXIOO), Jakarta | 09/2021 – 12/2021 | Merakit dan menguji 75 sampai 250 unit komputer per hari, lengkap dengan QC dan perbaikan unit yang gagal.',
+      'Ketua | Komisi Penyelenggara Pemira KEMA Polban | 09/2023 – 12/2023 | Memimpin 74 panitia dari 14 unit mahasiswa: 5.559 suara sah, dana mandiri Rp7,5 juta, ditutup surplus.',
+      'Anggota Divisi Seni dan Budaya | Himpunan Mahasiswa Listrik Polban | 11/2024 – sekarang | Mengarahkan 47 panitia acara Inaugurasi.',
+    ].join('\n'),
+    education: [
+      'D4 Teknik Otomasi Industri | Politeknik Negeri Bandung | 2023 – sekarang | Sistem kendali, mikrokontroler dan IoT, SCADA dan DCS, elektronika daya, robotika.',
+      'Teknik Komputer dan Jaringan | SMK Negeri 1 Purwakarta | 2020 – 2023 | Juara 3 Lomba Web Development Purwakarta.',
+    ].join('\n'),
+    skills: [
+      'Otomasi: PLC, HMI, SCADA & DCS, sistem kendali, pneumatik & hidrolik, ROS2',
+      'Elektronika: embedded, mikrokontroler, IoT, elektronika daya, desain PCB',
+      'Web: React, Next.js, Laravel, Tailwind, GSAP',
+      'Pendukung: C++, Python, SQL & NoSQL, Git, Docker',
+      'Sertifikat: MTCNA, Microsoft IT Specialist',
+      'Bahasa: Indonesia, Inggris (profesional)',
+    ].join('\n'),
+  },
+  en: {
+    experience: [
+      'Intern | PT Solusi Intek Indonesia, Bekasi | 07/2026 – 12/2026 |',
+      'Production Operator Intern | PT Tera Data Indonusa (AXIOO), Jakarta | 09/2021 – 12/2021 | Assembled and tested 75 to 250 computers a day, with QC and repair of failed units.',
+      'Chair | Polban Student Election Commission | 09/2023 – 12/2023 | Led 74 committee members from 14 student units: 5,559 valid votes, Rp7.5 million raised independently, closed with a surplus.',
+      'Art and Culture Division | Polban Electrical Engineering Student Association | 11/2024 – now | Directed 47 committee members for the Inauguration event.',
+    ].join('\n'),
+    education: [
+      'B.A.Sc. Industrial Automation Engineering | Politeknik Negeri Bandung | 2023 – now | Control systems, microcontrollers and IoT, SCADA and DCS, power electronics, robotics.',
+      'Computer and Network Engineering | SMK Negeri 1 Purwakarta | 2020 – 2023 | 3rd place, Purwakarta Web Development Competition.',
+    ].join('\n'),
+    skills: [
+      'Automation: PLC, HMI, SCADA & DCS, control systems, pneumatics & hydraulics, ROS2',
+      'Electronics: embedded, microcontrollers, IoT, power electronics, PCB design',
+      'Web: React, Next.js, Laravel, Tailwind, GSAP',
+      'Supporting: C++, Python, SQL & NoSQL, Git, Docker',
+      'Certificates: MTCNA, Microsoft IT Specialist',
+      'Languages: Indonesian, English (professional)',
+    ].join('\n'),
+  },
+}
+
 /** Saved settings made safe; presets with the same slug keep the first. */
 export function cleanPdf(v: unknown): Required<PdfData> {
   const o = (v ?? {}) as Record<string, unknown>
@@ -114,7 +161,9 @@ export function cleanPdf(v: unknown): Required<PdfData> {
   }
   const stories = (Array.isArray(o.stories) ? o.stories : []).map(cleanStory).filter((s): s is Story => s !== null)
   const pr = (o.profile ?? {}) as Record<string, unknown>
-  return { presets: presets.slice(0, 12), stories: stories.slice(0, 60), profile: { id: profile(pr.id), en: profile(pr.en) } }
+  // a language never saved gets the resume lines; once saved (even emptied) the saved text wins
+  const prof = (l: Lang) => (pr[l] === undefined ? defaultProfile[l] : profile(pr[l]))
+  return { presets: presets.slice(0, 12), stories: stories.slice(0, 60), profile: { id: prof('id'), en: prof('en') } }
 }
 
 /** "a | b | c" lines into rows of fields; blank lines dropped. */
