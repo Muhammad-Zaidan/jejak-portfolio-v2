@@ -82,10 +82,11 @@ const clock = () =>
   new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).format(new Date()).replace(':', '.')
 
 /** The "Indeks" button and the full-screen index it opens. Esc, the close button or a link closes it. */
-export function NavIndex({ lang, items, home }: { lang: 'id' | 'en'; items: readonly Item[]; home: string }) {
+export function NavIndex({ lang, items, home, notes }: { lang: 'id' | 'en'; items: readonly Item[]; home: string; notes: readonly string[] }) {
   const [open, setOpen] = useState(false)
   const [time, setTime] = useState('')
   const [mounted, setMounted] = useState(false)
+  const [point, setPoint] = useState<number | null>(null)
   const path = usePathname()
   const btn = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -139,6 +140,8 @@ export function NavIndex({ lang, items, home }: { lang: 'id' | 'en'; items: read
   }, [open])
 
   const current = (href: string) => (href ? path.startsWith(`/${lang}/${href}`) : path === `/${lang}` || path === `/${lang}/`)
+  const here = Math.max(0, all.findIndex(([href]) => current(href)))
+  const note = point ?? here
 
   return (
     <>
@@ -172,14 +175,19 @@ export function NavIndex({ lang, items, home }: { lang: 'id' | 'en'; items: read
         </div>
         <ol className="site-index-list">
           {all.map(([href, label], i) => (
-            <li key={href || 'home'} style={{ '--i': i } as CSSProperties}>
-              <Link href={`/${lang}${href ? `/${href}` : ''}`} aria-current={current(href) ? 'page' : undefined} onClick={() => setOpen(false)}>
+            <li key={href || 'home'} style={{ '--i': i } as CSSProperties} onMouseEnter={() => setPoint(i)} onMouseLeave={() => setPoint(null)}>
+              <Link onFocus={() => setPoint(i)} href={`/${lang}${href ? `/${href}` : ''}`} aria-current={current(href) ? 'page' : undefined} onClick={() => setOpen(false)}>
                 <span className="site-index-n">{String(i + 1).padStart(2, '0')}</span>
                 <span className="site-index-label">{label}</span>
               </Link>
             </li>
           ))}
         </ol>
+        {/* what each page holds, beside the list: follows the pointer, rests on the page you are on */}
+        <p className="site-index-note" aria-hidden>
+          <span className="site-index-note-n">{String(note + 1).padStart(2, '0')}</span>
+          <span key={note} className="site-index-note-t">{notes[note]}</span>
+        </p>
         <div className="site-index-foot">
           <span>Indonesia{time && ` · ${time} WIB`}</span>
           <span className="site-index-tools">

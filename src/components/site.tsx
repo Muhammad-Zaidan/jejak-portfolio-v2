@@ -32,7 +32,7 @@ export function Header({ lang, name }: { lang: Locale; name: string }) {
             <LangSwitch lang={lang} />
             <ThemeToggle />
           </span>
-          <NavIndex lang={lang} items={links} home={t.nav.home} />
+          <NavIndex lang={lang} items={links} home={t.nav.home} notes={[t.home.line, t.projectsIntro, t.writingIntro, t.home.whoSub, t.contactIntro]} />
           <HeaderScroll />
         </Suspense>
       </nav>
