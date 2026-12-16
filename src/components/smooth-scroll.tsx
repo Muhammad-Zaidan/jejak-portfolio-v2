@@ -7,7 +7,14 @@ export function SmoothScroll() {
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const lenis = new Lenis({ autoRaf: true, lerp: 0.09, anchors: true })
-    return () => lenis.destroy()
+    // Held still while the intro screen is up (see Preloader).
+    const go = () => lenis.start()
+    if (document.documentElement.dataset.intro) lenis.stop()
+    window.addEventListener('intro:end', go)
+    return () => {
+      window.removeEventListener('intro:end', go)
+      lenis.destroy()
+    }
   }, [])
   return null
 }

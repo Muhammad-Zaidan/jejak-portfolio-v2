@@ -362,6 +362,9 @@ body:has(.home) > .site-header { position: absolute; inset-inline: 0; top: 0; }
 @media (prefers-reduced-motion: reduce) { .logo-letter, .logo.is-animated .logo-dot, .logo.is-animated .logo-dot::after { animation: none; } }
 .preloader-name { position: absolute; bottom: 2rem; font-size: 0.85rem; letter-spacing: 0.02em; animation: fade 0.6s ease 0.5s both; }
 .intro-seen .preloader { display: none; }
+/* no scrolling while the intro is up (data-intro is set before first paint and cleared as the screen lifts) */
+html[data-intro] { overflow: hidden; overscroll-behavior: none; }
+html[data-intro] body { overflow: hidden; touch-action: none; }
 @keyframes lift { to { transform: translateY(-100%); visibility: hidden; } }
 @keyframes pop { from { transform: scale(0.4) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -985,18 +988,43 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .v2 .live-card:hover .live-arrow { background: var(--fg); border-color: var(--fg); color: var(--bg); rotate: 45deg; }
 .v2 .live-name { font-size: clamp(1.2rem, 1.6vw, 1.45rem); font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
 .v2 .live-tag { margin-top: 0.4rem; color: var(--soft); font-size: 0.92rem; line-height: 1.4; }
-/* The description: a panel that slides up over the card on hover or focus, or on the first tap on a touch screen. */
-.v2 .live-more { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; padding: 1.25rem 1.25rem 1.1rem; border-radius: inherit; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3); translate: 0 101%; opacity: 0; transition: translate 650ms cubic-bezier(.16, 1, .3, 1), opacity 300ms; pointer-events: none; }
-.v2 .live-card:hover .live-more, .v2 .live-card:focus-visible .live-more, .v2 .live-card.is-shown .live-more { translate: 0 0; opacity: 1; }
+/* The description layer. It sits over the card and comes up when the card is pointed at, focused or tapped once
+   (.is-on, set by the component). Three ways to bring it up, compared with ?gaya=: ketik (the card turns into a
+   terminal and types it out), sapu (an orange scope trace sweeps across and leaves the text behind it) and buka
+   (the icon opens up and floods the card with its own colours). */
+.v2 .live-more { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; padding: 1.25rem 1.25rem 1.1rem; border-radius: inherit; pointer-events: none; }
 .v2 .live-more-name { font-size: 1.05rem; font-weight: 500; letter-spacing: -0.01em; }
-.v2 .live-desc { margin-top: 0.5rem; color: var(--fg); font-size: 0.95rem; line-height: 1.5; }
-.v2 .live-more > * { opacity: 0; translate: 0 10px; transition: opacity 400ms, translate 600ms cubic-bezier(.16, 1, .3, 1); }
-.v2 .live-card:hover .live-more > *, .v2 .live-card:focus-visible .live-more > *, .v2 .live-card.is-shown .live-more > * { opacity: 1; translate: 0 0; }
-.v2 .live-card:hover .live-desc, .v2 .live-card.is-shown .live-desc { transition-delay: 70ms; }
-.v2 .live-card:hover .live-more-foot, .v2 .live-card.is-shown .live-more-foot { transition-delay: 140ms; }
-.v2 .live-more-foot { margin-top: auto; padding-top: 0.9rem; font-family: var(--font-plex-mono), monospace; font-size: 0.7rem; color: var(--soft); }
+.v2 .live-desc { margin-top: 0.5rem; font-size: 0.95rem; line-height: 1.5; }
+.v2 .live-more-foot { margin-top: auto; padding-top: 0.9rem; font-family: var(--font-plex-mono), monospace; font-size: 0.7rem; opacity: 0.6; }
 .v2 .live-more-tap { display: none; }
 @media (hover: none), (pointer: coarse) { .v2 .live-more-host { display: none; } .v2 .live-more-tap { display: inline; } }
+
+/* ketik: a small terminal switches on (a thin line opening to full height, like an old screen) and types it out */
+.v2 .live-ketik .live-more { background: #0e0e0d; color: #ebe8e1; font-family: var(--font-plex-mono), monospace; clip-path: inset(50% 0 50% 0); opacity: 0; transition: clip-path 420ms cubic-bezier(.16, 1, .3, 1), opacity 160ms; }
+.v2 .live-ketik .live-card.is-on .live-more { clip-path: inset(0 0 0 0); opacity: 1; }
+.v2 .live-prompt { font-size: 0.72rem; color: var(--orange); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2 .live-ketik .live-desc { margin-top: 0.7rem; font-size: 0.86rem; line-height: 1.55; }
+.v2 .live-caret { display: inline-block; width: 0.55em; height: 1.05em; margin-left: 1px; vertical-align: -0.17em; background: var(--orange); animation: caret-blink 1s steps(1) infinite; }
+.v2 .live-ghost { visibility: hidden; }
+@keyframes caret-blink { 50% { opacity: 0; } }
+
+/* sapu: a glowing orange trace runs left to right; the description is uncovered right behind it */
+.v2 .live-sapu .live-more { background: color-mix(in srgb, var(--bg) 94%, var(--orange)); clip-path: inset(0 100% 0 0); transition: clip-path 760ms cubic-bezier(.65, 0, .35, 1); }
+.v2 .live-sapu .live-card.is-on .live-more { clip-path: inset(0 0 0 0); }
+.v2 .live-sapu .live-more-name { color: var(--orange); }
+.v2 .live-scan { position: absolute; z-index: 3; top: 0; bottom: 0; left: 0; width: 2px; background: var(--orange); box-shadow: 0 0 10px 1px var(--orange), 0 0 46px 8px rgb(255 75 43 / 0.35); opacity: 0; pointer-events: none; }
+.v2 .live-sapu .live-card.is-on .live-scan { animation: live-sweep 760ms cubic-bezier(.65, 0, .35, 1) forwards; }
+@keyframes live-sweep { 0% { left: 0; opacity: 1; } 88% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+
+/* buka: the icon grows and melts into the card, so each app shows its description in its own colours */
+.v2 .live-buka .live-glow { transform-origin: 22% 40%; transition: opacity 500ms, scale 900ms cubic-bezier(.16, 1, .3, 1), filter 900ms; }
+.v2 .live-buka .live-card.is-on .live-glow { opacity: 1; scale: 2.9; filter: blur(30px) saturate(1.9); }
+.v2 .live-buka .live-card.is-on .live-icon { scale: 1.5; opacity: 0; transition: scale 600ms cubic-bezier(.16, 1, .3, 1), opacity 400ms; }
+.v2 .live-buka .live-more { background: rgb(10 10 10 / 0.5); color: #fff; opacity: 0; transition: opacity 350ms; }
+.v2 .live-buka .live-card.is-on .live-more { opacity: 1; transition-delay: 140ms; }
+.v2 .live-buka .live-desc { text-shadow: 0 1px 12px rgb(0 0 0 / 0.35); }
+.v2 .live-buka .live-more-name, .v2 .live-buka .live-desc, .v2 .live-buka .live-more-foot { translate: 0 8px; transition: translate 600ms cubic-bezier(.16, 1, .3, 1) 160ms; }
+.v2 .live-buka .live-card.is-on :is(.live-more-name, .live-desc, .live-more-foot) { translate: 0 0; }
 .v2 .live-host { display: flex; align-items: center; gap: 0.5rem; min-width: 0; margin-top: auto; padding-top: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-plex-mono), monospace; font-size: 0.7rem; color: var(--soft); }
 .v2 .live-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 0 rgb(34 197 94 / 0.5); animation: live-ping 2s ease-out infinite; }
 @keyframes live-ping { 0% { box-shadow: 0 0 0 0 rgb(34 197 94 / 0.55); } 100% { box-shadow: 0 0 0 7px rgb(34 197 94 / 0); } }
@@ -1011,12 +1039,13 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
   .v2 .live-host { display: none; }
   .v2 .live-tag { margin-top: 0.3rem; font-size: 0.78rem; line-height: 1.35; }
   .v2 .live-more { padding: 0.8rem 0.85rem 0.75rem; }
-  .v2 .live-more-name { display: none; }
-  .v2 .live-desc { margin-top: 0; font-size: 0.76rem; line-height: 1.38; }
+  .v2 .live-more-name, .v2 .live-prompt { display: none; }
+  .v2 .live-desc, .v2 .live-ketik .live-desc { margin-top: 0; font-size: 0.76rem; line-height: 1.38; }
+  .v2 .live-ketik .live-desc { font-size: 0.7rem; line-height: 1.42; }
   .v2 .live-more-foot { padding-top: 0.45rem; font-size: 0.62rem; }
   .v2 .live-glow { opacity: 0.18; scale: 1; filter: blur(34px) saturate(1.5); }
 }
-@media (prefers-reduced-motion: reduce) { .v2 .live-dot { animation: none; } .v2 .live-card:hover, .v2 .live-card:hover .live-icon { translate: 0 0; rotate: 0deg; } .v2 .live-more, .v2 .live-more > * { transition: opacity 200ms; translate: 0 0; } .v2 .live-card:not(:hover):not(:focus-visible):not(.is-shown) .live-more { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .v2 .live-dot { animation: none; } .v2 .live-card:hover, .v2 .live-card:hover .live-icon { translate: 0 0; rotate: 0deg; } .v2 .live-caret, .v2 .live-sapu .live-card.is-on .live-scan { animation: none; } .v2 .live-more { transition-duration: 1ms !important; } }
 
 
 
