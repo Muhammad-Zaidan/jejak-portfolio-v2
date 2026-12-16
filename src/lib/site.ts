@@ -6,6 +6,7 @@ import type { dict, site } from './i18n'
 export const sections = [
   ['siapa', 'Siapa'],
   ['apa', 'Apa'],
+  ['live', 'Laman live'],
   ['tulisan', 'Tulisan'],
   ['bagaimana', 'Bagaimana'],
   ['kenapa', 'Kenapa'],

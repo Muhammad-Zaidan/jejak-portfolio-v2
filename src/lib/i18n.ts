@@ -60,6 +60,10 @@ const id = {
     what: 'Apa',
     why: 'Kenapa',
     talk: 'Mari bicara',
+    values: 'Nilai yang saya pegang',
+    live: 'Laman live',
+    liveIntro: 'Yang sudah online. Buka, coba, dan pakai sekarang juga.',
+    liveOpen: 'Buka',
     whoBody: 'Engineer yang hidup di antara *baris kode* dan *jalur rangkaian*.',
     whoSub: 'Suka hal yang rapi, tidak pernah selesai belajar, dan yakin kerja serius tetap boleh menyenangkan.',
     words: [
@@ -145,6 +149,10 @@ const en: typeof id = {
     what: 'What',
     why: 'Why',
     talk: 'Let’s talk',
+    values: 'What I hold to',
+    live: 'Live sites',
+    liveIntro: 'Already online. Open them, try them, use them right now.',
+    liveOpen: 'Open',
     whoBody: 'An engineer living between *lines of code* and *circuit traces*.',
     whoSub: 'Likes things tidy, never done learning, and sure that serious work can still be fun.',
     words: [

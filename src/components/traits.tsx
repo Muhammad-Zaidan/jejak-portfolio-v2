@@ -2,6 +2,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
 // Each trait's signal, drawn across the whole screen: x 0..1, t seconds; returns roughly -1..1.
+// what an oscilloscope would call each signal, shown in the stage's readout
+const shapes = ['sine', 'square', 'sawtooth', 'AM']
+
 const waves: ((x: number, t: number) => number)[] = [
   (x, t) => 0.28 * Math.sin(Math.PI * 2 * (1.2 * x - t * 0.18)), // calm: a slow, low swell
   (x, t) => 0.5 * Math.tanh(14 * Math.sin(Math.PI * 2 * (4 * x - t * 0.35))), // precise: a clean square wave
@@ -12,9 +15,10 @@ const waves: ((x: number, t: number) => number)[] = [
 /**
  * The "Who" story: one trait per screen, each set in its own voice (calm in a quiet serif, precise in mono, hungry
  * huge and loud, fun bouncing letter by letter), with an electric signal running edge to edge behind it that changes
- * shape as the visitor scrolls. No buttons: the page tells it.
+ * shape as the visitor scrolls. The stage reads like a scope: a graticule behind the signal, an index of every trait
+ * along the top that fills as you scroll (and jumps when tapped), the word low on the left, its field note in a card.
  */
-export function Traits({ words, stories, hints }: { words: [string, string][]; stories: [string, string][]; hints: string[] }) {
+export function Traits({ words, stories, hints, label }: { words: [string, string][]; stories: [string, string][]; hints: string[]; label: string }) {
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [active, setActive] = useState(0)
@@ -50,6 +54,7 @@ export function Traits({ words, stories, hints }: { words: [string, string][]; s
       const r = el.getBoundingClientRect()
       const target = Math.min(n - 0.001, Math.max(0, (-r.top / Math.max(1, r.height - innerHeight)) * n))
       smooth += (target - smooth) * 0.1
+      el.style.setProperty('--tp', smooth.toFixed(3))
       const i = Math.floor(smooth), frac = smooth - i
       const s = Math.min(n - 1, Math.floor(target))
       if (s !== shown) setActive((shown = s))
@@ -102,10 +107,36 @@ export function Traits({ words, stories, hints }: { words: [string, string][]; s
     }
   }, [words.length])
 
+  // tapping a name in the index scrolls to the middle of that trait's screen
+  const jump = (i: number) => {
+    const el = box.current
+    if (!el) return
+    const top = el.getBoundingClientRect().top + scrollY
+    scrollTo({ top: top + ((i + 0.5) / words.length) * (el.offsetHeight - innerHeight), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }
+
   return (
     <div ref={box} className="traits" style={{ height: `${words.length * 90 + 30}vh` }}>
       <div className="traits-stage">
+        <div className="traits-scope" aria-hidden />
         <canvas ref={canvas} className="traits-wave" aria-hidden />
+        <div className="traits-bar">
+          <p className="traits-kicker">{label}</p>
+          <ol className="traits-index">
+            {words.map(([word], i) => (
+              <li key={word}>
+                <button type="button" className={i === active ? 'is-on' : ''} style={{ '--i': i } as CSSProperties} onClick={() => jump(i)} aria-current={i === active ? 'step' : undefined}>
+                  <span className="traits-index-num">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="traits-index-word">{word}</span>
+                  <i aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p className="traits-readout" aria-hidden>
+            <span className="traits-led" /> CH{active + 1} · {shapes[active % shapes.length]}
+          </p>
+        </div>
         {words.map(([word, line], i) => {
           const egg = i % 4
           const act = () => {
@@ -145,14 +176,11 @@ export function Traits({ words, stories, hints }: { words: [string, string][]; s
                     </p>
                   </>
                 )}
-                <p className="trait-hint">{egg === 2 && feeds > 0 ? hints[4]?.replace('{n}', String(feeds)) : hints[egg]}</p>
+                <p className="trait-hint"><span aria-hidden>↳</span> {egg === 2 && feeds > 0 ? hints[4]?.replace('{n}', String(feeds)) : hints[egg]}</p>
               </div>
             </div>
           )
         })}
-        <p className="traits-count" aria-hidden>
-          {String(active + 1).padStart(2, '0')} <span>/ {String(words.length).padStart(2, '0')}</span>
-        </p>
       </div>
     </div>
   )
