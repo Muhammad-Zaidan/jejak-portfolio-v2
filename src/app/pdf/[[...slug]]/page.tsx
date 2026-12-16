@@ -87,14 +87,17 @@ async function Sheets({ params }: Props) {
   const prof = pdf.profile[lang] ?? { experience: '', education: '', skills: '' }
 
   const sheets: Sheet[] = []
+  const together = preset.blocks.includes('laman') && preset.blocks.includes('penutup') && rest.length > 0
   const add = (b: BlockId) => {
     if (b === 'profil') sheets.push({ id: 'profil', title: l.profile, body: <ProfileSheet lang={lang} site={site} prof={prof} /> })
     if (b === 'proyek')
       picked.forEach((it, i) =>
         sheets.push({ id: it.key, title: it.name, body: <ProjectSheet lang={lang} item={it} story={stories.get(it.key)} n={i + 1} /> }),
       )
-    if (b === 'laman' && rest.length) sheets.push({ id: 'laman', title: l.more, body: <MoreSheet lang={lang} items={rest} /> })
-    if (b === 'penutup') sheets.push({ id: 'penutup', title: l.close, body: <CloseSheet lang={lang} site={site} line={site.home.talkLine} /> })
+    // with a closing page too, the other apps sit on it instead of on a page of their own
+    if (b === 'laman' && rest.length && !together) sheets.push({ id: 'laman', title: l.more, body: <MoreSheet lang={lang} items={rest} /> })
+    if (b === 'penutup')
+      sheets.push({ id: 'penutup', title: together ? l.more : l.close, body: <CloseSheet lang={lang} site={site} line={site.home.talkLine} more={together ? rest : []} /> })
   }
   preset.blocks.forEach(add)
   const all: Sheet[] = [{ id: 'sampul', title: l.cover, body: null }, ...sheets]
@@ -121,7 +124,7 @@ async function Sheets({ params }: Props) {
               </span>
               <span className="tb-cell tb-n">
                 <small>{l.sheet}</small>
-                {String(i + 1).padStart(2, '0')}<i>/{String(total).padStart(2, '0')}</i>
+                <span>{String(i + 1).padStart(2, '0')}<i>/{String(total).padStart(2, '0')}</i></span>
               </span>
             </footer>
           </section>
@@ -209,8 +212,9 @@ function ProfileSheet({ lang, site, prof }: { lang: Lang; site: SiteT; prof: { e
   const exp = rows(prof.experience)
   const edu = rows(prof.education)
   const skills = skillGroups(prof.skills)
+  const solo = !exp.length && !edu.length && !skills.length
   return (
-    <div className="profile">
+    <div className={`profile${solo ? ' profile-solo' : ''}`}>
       <Head n="P" label={l.profile} />
       <p className="profile-lead">{accent(site.home.whoBody)}</p>
       <p className="profile-sub">{site.home.whoSub}</p>
@@ -345,38 +349,52 @@ function ProjectSheet({ lang, item, story, n }: { lang: Lang; item: Item; story?
   )
 }
 
+function MoreList({ items }: { items: Item[] }) {
+  return (
+    <ul className="more-grid">
+      {items.map((it) => (
+        <li key={it.key}>
+          {it.icon ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={it.icon} alt="" />
+          ) : (
+            <span className="more-letter">{it.name.slice(0, 1)}</span>
+          )}
+          <div>
+            <p className="more-name">{it.name}</p>
+            <p className="more-tag">{it.tag}</p>
+            <a href={it.url}>{host(it.url)} ↗</a>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function MoreSheet({ lang, items }: { lang: Lang; items: Item[] }) {
   const l = L[lang]
   return (
     <div className="more">
       <Head n="L" label={l.more} />
       <p className="more-sub">{l.moreSub}</p>
-      <ul className="more-grid">
-        {items.map((it) => (
-          <li key={it.key}>
-            {it.icon ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={it.icon} alt="" />
-            ) : (
-              <span className="more-letter">{it.name.slice(0, 1)}</span>
-            )}
-            <div>
-              <p className="more-name">{it.name}</p>
-              <p className="more-tag">{it.tag}</p>
-              <a href={it.url}>{host(it.url)} ↗</a>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <MoreList items={items} />
     </div>
   )
 }
 
-function CloseSheet({ lang, site, line }: { lang: Lang; site: SiteT; line: string }) {
+function CloseSheet({ lang, site, line, more }: { lang: Lang; site: SiteT; line: string; more: Item[] }) {
   const l = L[lang]
   return (
     <div className="close">
-      <Head n="—" label={l.close} />
+      {more.length > 0 ? (
+        <>
+          <Head n="L" label={l.more} />
+          <p className="more-sub">{l.moreSub}</p>
+          <MoreList items={more} />
+        </>
+      ) : (
+        <Head n="—" label={l.close} />
+      )}
       <p className="close-line">{line}</p>
       <a className="close-mail" href={`mailto:${site.email}`}>{site.email}</a>
       <ul className="cover-contacts close-contacts">
