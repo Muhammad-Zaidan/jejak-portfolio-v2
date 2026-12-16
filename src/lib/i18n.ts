@@ -67,10 +67,10 @@ const id = {
     whoBody: 'Engineer yang hidup di antara *baris kode* dan *jalur rangkaian*.',
     whoSub: 'Suka hal yang rapi, tidak pernah selesai belajar, dan yakin kerja serius tetap boleh menyenangkan.',
     words: [
-      ['Calm', 'Tetap tenang saat sistem sedang *berisik*.'],
-      ['Precise', 'Rapi sampai ke *milimeter* dan ke baris kode terakhir.'],
-      ['Hungry', 'Selalu ada *hal baru* yang ingin saya pahami.'],
-      ['Fun', 'Serius bekerja, tetap *menikmati prosesnya*.'],
+      ['Calm', 'Tetap tenang saat sistem sedang berisik.'],
+      ['Precise', 'Rapi sampai ke milimeter dan ke baris kode terakhir.'],
+      ['Hungry', 'Selalu ada hal baru yang ingin saya pahami.'],
+      ['Fun', 'Serius bekerja, tetap menikmati prosesnya.'],
     ],
     stories: [
       ['02.14 · server produksi tumbang', '*Notifikasi meledak.* Grup chat panik, semua orang menebak. Saya? Seduh kopi, buka log, baca pelan dari baris pertama. Dua puluh menit kemudian: *hijau lagi.*'],
@@ -156,10 +156,10 @@ const en: typeof id = {
     whoBody: 'An engineer living between *lines of code* and *circuit traces*.',
     whoSub: 'Likes things tidy, never done learning, and sure that serious work can still be fun.',
     words: [
-      ['Calm', 'Steady when the system gets *noisy*.'],
-      ['Precise', 'Tidy down to the *millimetre* and the last line of code.'],
-      ['Hungry', 'There is always *something new* I want to understand.'],
-      ['Fun', 'Serious about the work, *enjoying the process*.'],
+      ['Calm', 'Steady when the system gets noisy.'],
+      ['Precise', 'Tidy down to the millimetre and the last line of code.'],
+      ['Hungry', 'There is always something new I want to understand.'],
+      ['Fun', 'Serious about the work, enjoying the process.'],
     ],
     stories: [
       ['02:14 · production server down', '*Notifications exploding.* The group chat panicking, everyone guessing. Me? Coffee, open the log, read slowly from line one. Twenty minutes later: *green again.*'],

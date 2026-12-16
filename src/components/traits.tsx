@@ -158,9 +158,7 @@ export function Traits({ words, stories, label }: { words: [string, string][]; s
               </h3>
               <div className="val-foot">
                 <p className="val-line" style={{ '--wn': parts.length } as CSSProperties}>
-                  {parts.map(({ word: w, accent }, j) => (
-                    <span key={j} className={accent ? 'val-key' : undefined} style={{ '--w': j } as CSSProperties}>{w} </span>
-                  ))}
+                  {parts.map(({ word: w }, j) => <span key={j} style={{ '--w': j } as CSSProperties}>{w} </span>)}
                 </p>
                 {story && (
                   <div className="val-note">

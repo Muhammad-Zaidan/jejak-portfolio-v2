@@ -1020,9 +1020,7 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 .v2 .val-mask > span { display: inline-block; will-change: transform; transform: translate3d(0, calc(clamp(-1, min(0, var(--d, 0)) * (1 + var(--i) * 0.07) + max(0, var(--d, 0)) * (1 + var(--j) * 0.07), 1) * -130%), 0); }
 .v2 .val-dot { color: var(--orange); }
 .v2 .val-foot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(2rem, 6vw, 7rem); align-items: start; max-width: 84rem; will-change: transform, opacity; transform: translate3d(0, calc(var(--d, 0) * -7vh), 0); opacity: clamp(0, calc(1 - max(var(--d, 0), -1 * var(--d, 0)) * 2.4), 1); }
-/* the line in two voices: a firm sans, with its key words turning into the serif italic in red */
-.v2 .val-line { margin: 0; max-width: 17ch; font-family: var(--font-geist), sans-serif; font-weight: 500; font-size: clamp(1.75rem, 3.4vw, 3.3rem); line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; }
-.v2 .val-key { font-family: var(--font-newsreader), Georgia, serif; font-style: italic; font-weight: 400; font-size: 1.12em; letter-spacing: -0.02em; color: var(--orange); }
+.v2 .val-line { margin: 0; max-width: 22ch; font-family: var(--font-geist), sans-serif; font-size: clamp(1.3rem, 2.1vw, 1.9rem); line-height: 1.25; letter-spacing: -0.015em; }
 /* the line lights up word by word as you read down */
 .v2 .val-line span { opacity: clamp(0.16, calc(var(--read, 0) * (var(--wn, 8) + 2) - var(--w, 0)), 1); }
 /* the story reads like a log entry: a time stamp, what happened, and the moments that matter picked out */
@@ -1041,7 +1039,7 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
   .v2 .val { gap: 3.25rem; }
   .v2 .val-word { font-size: clamp(3.6rem, 21vw, 8rem); }
   .v2 .val-foot { grid-template-columns: 1fr; gap: 1.5rem; }
-  .v2 .val-line { font-size: clamp(1.6rem, 7.4vw, 2.1rem); }
+  .v2 .val-line { font-size: 1.25rem; }
   .v2 .val-note { justify-self: start; padding-left: 1rem; }
   .v2 .val-story { font-size: 1.15rem; line-height: 1.42; }
 }
