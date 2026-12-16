@@ -1223,7 +1223,9 @@ a.tag-chip:hover { color: var(--orange); border-color: var(--orange); }
 
 @media (max-width: 640px) {
   .v2 .osc-top { font-size: 0.55rem; }
-  .v2 .osc-trace { bottom: 1.5rem; height: 1.6rem; }
+  .v2 .osc-trace { bottom: 1.4rem; height: 1.4rem; opacity: 0.35; z-index: 0; }
+  .v2 .osc-text { z-index: 1; }
+  .v2 .live-more-foot { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .v2 .live-more.v-rung { padding-inline: 1.15rem; }
   .v2 .rung-rail { top: 0.6rem; bottom: 0.6rem; } .v2 .rung-rail-l { left: 0.55rem; } .v2 .rung-rail-r { right: 0.55rem; }
   .v2 .rung-line { height: 1.9rem; margin-inline: -0.6rem; }
